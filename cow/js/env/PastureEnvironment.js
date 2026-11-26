@@ -71,7 +71,8 @@ export class PastureEnvironment {
         this.studioKey.shadow.camera.right  =  12;
         this.studioKey.shadow.camera.top    =  12;
         this.studioKey.shadow.camera.bottom = -12;
-        this.studioKey.shadow.bias = -0.001;
+        this.studioKey.shadow.bias = -0.0001;
+        this.studioKey.shadow.normalBias = 0.02;
         this.studioGroup.add(this.studioKey);
 
         this.studioFill = new THREE.DirectionalLight(0xd0e8ff, 0.7);
@@ -216,7 +217,8 @@ export class PastureEnvironment {
         this.pastureSun.shadow.camera.right  =  16;
         this.pastureSun.shadow.camera.top    =  16;
         this.pastureSun.shadow.camera.bottom = -16;
-        this.pastureSun.shadow.bias = -0.0006;
+        this.pastureSun.shadow.bias = -0.0001;
+        this.pastureSun.shadow.normalBias = 0.02;
         this.pastureGroup.add(this.pastureSun);
 
         // Hemelsfeer (boven: blauwe hemel, onder: weidegroen)

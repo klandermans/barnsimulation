@@ -957,7 +957,7 @@ export class CowBehavior {
         // In ALLE gevallen blijft de echte melkkoe zichtbaar
         if (this.model) {
             this.model.visible = true;
-            this.model.position.set(0, 0.005, 0);
+            this.model.position.set(0, 0, 0);
             this.model.rotation.set(0, 0, 0);
         }
         if (this.lyingModel) this.lyingModel.visible = false;
@@ -1552,7 +1552,7 @@ export class CowBehavior {
 
     _applyTransitionsAndPostures(dt) {
         if (!this.model) return;
-        this.model.position.set(0, 0.005, 0);
+        this.model.position.set(0, 0, 0);
         this.model.visible = true;
         if (this.lyingModel) this.lyingModel.visible = false;
         if (this.eatingModel) this.eatingModel.visible = false;
@@ -1653,7 +1653,7 @@ export class CowBehavior {
             const lf = this.lateralLyingFactor;
             // Kanteling van de gehele romp plat op de ribbenwand (80 graden roll) + bodemhoogte-compensatie
             this.model.rotation.z = -lf * (Math.PI * 0.44);
-            this.model.position.y = 0.005 + lf * 0.33;
+            this.model.position.y = lf * 0.33;
 
             // Poten ontspannen los uitgestrekt over de vloer (swing = +rz)
             this._applyAnatomicalRot('upperLegFL', lf * 0.25, 0, 0);
@@ -2540,7 +2540,7 @@ export class CowBehavior {
             this.bones.pelvis.getWorldPosition(_tempVecGuard);
             if (_tempVecGuard.y < 0.75) useAnkleOnly = true;
         }
-        const floorLimit = isSternalGroup ? -0.005 : 0.0;
+        const floorLimit = isSternalGroup ? -0.005 : -0.002;
 
         // 2. Biomechanische klauwgrondzekering op werkelijke klauwzool (zool, teen, hiel) én enkelgewricht:
         // Voorkomt dat klauwzolen of sterk gekantelde enkels door het vloervlak zakken

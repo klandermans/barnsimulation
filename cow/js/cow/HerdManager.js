@@ -30,8 +30,27 @@ export class HerdManager {
         this.pbrEnabled = true;
 
         this.skinGenerator = new ProceduralSkinGenerator();
+        this._contactShadowTexture = this._createContactShadowTexture();
 
         this._initHerd();
+    }
+
+    _createContactShadowTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        const gradient = ctx.createRadialGradient(64, 64, 10, 64, 64, 60);
+        gradient.addColorStop(0, 'rgba(10, 15, 8, 0.75)');
+        gradient.addColorStop(0.35, 'rgba(12, 18, 10, 0.55)');
+        gradient.addColorStop(0.7, 'rgba(15, 20, 12, 0.20)');
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, 128, 128);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
     }
 
     _initHerd() {
@@ -136,11 +155,11 @@ export class HerdManager {
             if (cfg.texture) {
                 this._applyTextureToModel(walkModel, cfg.texture);
             }
-            walkModel.position.set(0, 0.005, 0);
+            walkModel.position.set(0, 0, 0);
 
             // Plaatsing in de wereld (container groep)
             cowGroup.position.copy(cfg.pos);
-            cowGroup.position.y = 0.005;
+            cowGroup.position.y = 0.0;
             cowGroup.rotation.y = cfg.rotY;
 
             // Mixer & Gedrag op de authentieke Melkkoe
@@ -175,6 +194,23 @@ export class HerdManager {
             skeletonHelper.visible = false;
             this.scene.add(skeletonHelper);
 
+            // Subtiele ambient occlusion contactschaduw onder de koe
+            // Zorgt dat de klauwen en romp visueel 100% verbonden zijn met de grond (geen zwevend effect)
+            const shadowGeo = new THREE.PlaneGeometry(1.6, 2.6);
+            const shadowMat = new THREE.MeshBasicMaterial({
+                map: this._contactShadowTexture,
+                transparent: true,
+                opacity: 0.62,
+                depthWrite: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -1,
+                polygonOffsetUnits: -1
+            });
+            const contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
+            contactShadow.rotation.x = -Math.PI / 2;
+            contactShadow.position.set(0, 0.001, -0.05);
+            cowGroup.add(contactShadow);
+
             const cowEntry = {
                 id: cfg.id,
                 name: cfg.name,
@@ -185,6 +221,7 @@ export class HerdManager {
                 mixer: mixer,
                 behavior: behavior,
                 skeletonHelper: skeletonHelper,
+                contactShadow: contactShadow,
                 basePos: cfg.pos.clone(),
                 targetPos: cfg.pos.clone(),
                 baseRotY: cfg.rotY,
@@ -670,7 +707,7 @@ export class HerdManager {
         if (this.displayMode === 'solo') {
             const activeCow = this.cows[this.selectedCowIndex] || this.cows[0];
             if (activeCow) {
-                activeCow.group.position.set(0, 0.005, 0);
+                activeCow.group.position.set(0, 0, 0);
                 if (activeCow.targetRotY === undefined) activeCow.targetRotY = 0;
                 let diffRot = activeCow.targetRotY - activeCow.group.rotation.y;
                 while (diffRot < -Math.PI) diffRot += Math.PI * 2;
@@ -730,7 +767,7 @@ export class HerdManager {
             // Lerp positie in X en Z van de container groep
             cow.group.position.x = THREE.MathUtils.lerp(cow.group.position.x, cow.targetPos.x, dt * 2.5);
             cow.group.position.z = THREE.MathUtils.lerp(cow.group.position.z, cow.targetPos.z, dt * 2.5);
-            cow.group.position.y = 0.005; // Klauwen en lichaam blijven rotsvast op maaiveld Y=0!
+            cow.group.position.y = 0.0; // Klauwen en lichaam blijven rotsvast op maaiveld Y=0!
 
             // Sferische rotatie interpolatie om de Y-as
             let diffRot = cow.targetRotY - cow.group.rotation.y;
