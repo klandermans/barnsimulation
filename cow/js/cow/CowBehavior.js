@@ -22,6 +22,53 @@ const _tempVecGuard   = new THREE.Vector3();
 const _tempMatGuard   = new THREE.Matrix4();
 const _tempDeltaGuard = new THREE.Vector3();
 
+// Werkelijke klauwzool-offsets (in lokale Rig*LegAnkle coördinaten, 1 unit = 1 cm)
+// Gemeten op de GLB-hoofmesh (zool, teen en hiel voor beide klauwen) zodat ook bij afwikkelen geen punt onder Y=0 zakt
+const HOOF_SOLE_OFFSETS = {
+    hoofFL: [
+        new THREE.Vector3(16.2, -1.7, -5.4),
+        new THREE.Vector3(16.2, -1.7,  5.4),
+        new THREE.Vector3(10.1, -7.7, -3.1),
+        new THREE.Vector3(10.1, -7.7,  3.1),
+        new THREE.Vector3( 2.0, -8.2, -2.5),
+        new THREE.Vector3( 2.0, -8.2,  2.5),
+        new THREE.Vector3(18.3,  1.5, -3.0),
+        new THREE.Vector3(18.3,  1.5,  3.0),
+    ],
+    hoofFR: [
+        new THREE.Vector3(16.2, -1.7,  5.4),
+        new THREE.Vector3(16.2, -1.7, -5.4),
+        new THREE.Vector3(10.1, -7.7,  3.1),
+        new THREE.Vector3(10.1, -7.7, -3.1),
+        new THREE.Vector3( 2.0, -8.2,  2.5),
+        new THREE.Vector3( 2.0, -8.2, -2.5),
+        new THREE.Vector3(18.3,  1.5,  3.0),
+        new THREE.Vector3(18.3,  1.5, -3.0),
+    ],
+    hoofHL: [
+        new THREE.Vector3(15.0, -3.9,  3.6),
+        new THREE.Vector3(15.0, -3.9, -3.6),
+        new THREE.Vector3(11.5, -7.4,  2.5),
+        new THREE.Vector3(11.5, -7.4, -2.5),
+        new THREE.Vector3( 0.0, -6.0,  2.5),
+        new THREE.Vector3( 0.0, -6.0, -2.5),
+        new THREE.Vector3(19.6,  0.7,  2.3),
+        new THREE.Vector3(19.6,  0.7, -2.3),
+    ],
+    hoofHR: [
+        new THREE.Vector3(15.0, -3.9, -3.6),
+        new THREE.Vector3(15.0, -3.9,  3.6),
+        new THREE.Vector3(11.5, -7.4, -2.5),
+        new THREE.Vector3(11.5, -7.4,  2.5),
+        new THREE.Vector3( 0.0, -6.0, -2.5),
+        new THREE.Vector3( 0.0, -6.0,  2.5),
+        new THREE.Vector3(19.6,  0.7, -2.3),
+        new THREE.Vector3(19.6,  0.7,  2.3),
+    ],
+};
+const _MUZZLE_TIP_OFFSET = new THREE.Vector3(36.1, 1.9, 0.0);
+const _TONGUE_TIP_OFFSET = new THREE.Vector3(6.0, 0.8, 0.0);
+
 // 4-takt hoefimpact fasen in loopcyclus (FL -> HR -> FR -> HL)
 const GAIT_STRIKE_PHASES = {
     FL: 0.08, // Linksvoor (LV)
@@ -143,9 +190,16 @@ export class CowBehavior {
         this.bolusChewTime      = 0;
         this.blinkTimer         = 3.2;
         this.isBlinking         = false;
+        this._blinkDurationTimer = 0;
+        this._turnReturnTimer    = 0;
+        this._turnReturnGait     = null;
+        this._autoEarLFlickTimer = 0;
+        this._autoEarRFlickTimer = 0;
+        this._autoStampTimer     = 0;
         this.lyingFactor        = 0;
         this.lateralLyingFactor = 0;
         this.transitionDone     = false;
+        this._dirtyBones        = [];
 
         // ── Veer-fysica ───────────────────────────────────────────────────────
         this.springs = {
@@ -625,6 +679,46 @@ export class CowBehavior {
         if (this.bones.root) {
             this.bones.root.position.set(0, 0, 0);
         }
+        // Herstel botten die door eerdere procedurele rotaties waren aangepast als de AnimationMixer
+        // ze dit frame niet heeft overschreven (bijv. constante 2-keyframe tracks zoals jaw/tongue
+        // in idle/walk, ontbrekende tracks in lyingSternal-subclip, of herhaalde update()-calls).
+        if (this._dirtyBones && this._dirtyBones.length > 0) {
+            const eps = 1e-5;
+            for (let i = 0; i < this._dirtyBones.length; i++) {
+                const b = this._dirtyBones[i];
+                if (b && b._preProcQuat && b._postProcQuat) {
+                    const q = b.quaternion;
+                    const p = b._postProcQuat;
+                    if (Math.abs(q.x - p.x) < eps && Math.abs(q.y - p.y) < eps &&
+                        Math.abs(q.z - p.z) < eps && Math.abs(q.w - p.w) < eps) {
+                        q.copy(b._preProcQuat);
+                    }
+                }
+                if (b) b._procDirty = false;
+            }
+            this._dirtyBones.length = 0;
+        }
+    }
+
+    _markBoneProcedural(b) {
+        if (!b || b._procDirty) return;
+        if (!b._preProcQuat) {
+            b._preProcQuat = new THREE.Quaternion();
+            b._postProcQuat = new THREE.Quaternion();
+        }
+        b._preProcQuat.copy(b.quaternion);
+        b._procDirty = true;
+        this._dirtyBones.push(b);
+    }
+
+    _commitProceduralBones() {
+        if (!this._dirtyBones) return;
+        for (let i = 0; i < this._dirtyBones.length; i++) {
+            const b = this._dirtyBones[i];
+            if (b && b._postProcQuat) {
+                b._postProcQuat.copy(b.quaternion);
+            }
+        }
     }
 
     _createReversedClip(clip, newName) {
@@ -723,6 +817,11 @@ export class CowBehavior {
             return;
         }
 
+        if (gait !== 'walk') {
+            this._turnReturnTimer = 0;
+            this._turnReturnGait = null;
+        }
+
         this.state.gait = gait;
         const prevAction = this.currentAction;
 
@@ -798,58 +897,59 @@ export class CowBehavior {
         }
 
         if (gait === 'lyingSternal' || gait === 'lying' || gait === 'lyingLateral' || gait === 'lyingSleep' || gait === 'downerCow' || gait === 'lyingSleepFlank') {
+            // Reset botten die niet in de lyingSternal-subclip zitten naar hun basisstand
+            ['jaw', 'tongue1', 'tongue2', 'tongue3', 'eyelidL', 'eyelidR', 'earL', 'earR', 'shoulderFL', 'shoulderFR'].forEach(k => {
+                const b = this.bones[k];
+                if (b && b._baseQuat) {
+                    b.quaternion.copy(b._baseQuat);
+                    b._procDirty = false;
+                }
+            });
+            if (this._dirtyBones) this._dirtyBones.length = 0;
             const sternalAction = this.actions['lyingSternal'] || this.actions['lying'] || this.actions['downerCow'];
             if (sternalAction) {
-                if (prevAction && prevAction !== sternalAction) prevAction.fadeOut(0.35);
-                sternalAction.reset();
-                sternalAction.setLoop(THREE.LoopRepeat, Infinity);
-                sternalAction.paused = false;
-                sternalAction.setEffectiveWeight(1.0);
-                sternalAction.fadeIn(0.35);
-                sternalAction.play();
+                if (prevAction && prevAction !== sternalAction) {
+                    prevAction.fadeOut(0.35);
+                    sternalAction.reset();
+                    sternalAction.setLoop(THREE.LoopRepeat, Infinity);
+                    sternalAction.paused = false;
+                    sternalAction.setEffectiveWeight(1.0);
+                    sternalAction.fadeIn(0.35);
+                    sternalAction.play();
+                } else {
+                    sternalAction.setLoop(THREE.LoopRepeat, Infinity);
+                    sternalAction.enabled = true;
+                    sternalAction.paused = false;
+                    sternalAction.setEffectiveWeight(1.0);
+                    if (!sternalAction.isRunning()) sternalAction.play();
+                }
                 this.currentAction = sternalAction;
                 this._updateStatusUI();
                 return;
             }
         }
 
-        if (gait === 'turnLeft90' || gait === 'turnRight90') {
-            const turnAction = this.actions[gait];
-            if (turnAction) {
-                if (prevAction && prevAction !== turnAction) prevAction.fadeOut(0.25);
-                turnAction.reset();
-                turnAction.setLoop(THREE.LoopOnce, 1);
-                turnAction.clampWhenFinished = true;
-                turnAction.paused = false;
-                turnAction.time = 0;
-                turnAction.setEffectiveWeight(1.0);
-                turnAction.fadeIn(0.25);
-                turnAction.play();
-                this.currentAction = turnAction;
-                this._updateStatusUI();
-                return;
-            }
-        }
-
         const nextAction = this.actions[targetKey] || this.actions['idle'] || this.actions['walk'];
-        if (nextAction && nextAction !== prevAction) {
-            nextAction.setLoop(THREE.LoopRepeat, Infinity);
-            nextAction.enabled = true;
+        if (nextAction) {
             let timeScale = 1.0;
-            if (targetKey === 'walk' || targetKey === 'trot') {
+            if (targetKey === 'walk' || targetKey === 'walkSlow' || targetKey === 'trot' || targetKey === 'gallopPlay' || targetKey === 'backingUp') {
                 timeScale = this._computeTimeScale();
             }
             nextAction.setEffectiveTimeScale(timeScale);
 
-            if (prevAction) {
-                prevAction.fadeOut(0.35);
-            }
-            nextAction.reset();
-            nextAction.setEffectiveWeight(1.0);
-            nextAction.fadeIn(0.35);
-            nextAction.play();
+            if (nextAction !== prevAction) {
+                nextAction.setLoop(THREE.LoopRepeat, Infinity);
+                nextAction.enabled = true;
+                if (prevAction) {
+                    prevAction.fadeOut(0.35);
+                }
+                nextAction.reset();
+                nextAction.setEffectiveWeight(1.0);
+                nextAction.fadeIn(0.35);
+                nextAction.play();
 
-            this.currentAction = nextAction;
+                this.currentAction = nextAction;
+            }
         }
 
         // In ALLE gevallen blijft de echte melkkoe zichtbaar
@@ -933,12 +1033,14 @@ export class CowBehavior {
 
     turn90(direction = 'left') {
         const delta = direction === 'left' ? Math.PI / 2 : -Math.PI / 2;
-        const cow = (this.options && this.options.cow) || (this.options && this.options.group && this.options.group.userData && this.options.group.userData.cow);
+        const opts = this.poseOptions || {};
+        const group = opts.group || this.cowGroup;
+        const cow = opts.cow || (group && group.userData && group.userData.cow);
         if (cow) {
             if (cow.targetRotY === undefined) cow.targetRotY = cow.group.rotation.y;
             cow.targetRotY += delta;
-        } else if (this.options && this.options.group) {
-            this.options.group.rotation.y += delta;
+        } else if (group) {
+            group.rotation.y += delta;
         }
         this.onTurn(direction);
     }
@@ -947,11 +1049,11 @@ export class CowBehavior {
         if (this.state.gait === 'idle' || this.state.gait === 'idleRest') {
             const prevGait = this.state.gait;
             this.setGait('walk');
-            setTimeout(() => {
-                if (this.state.gait === 'walk') {
-                    this.setGait(prevGait);
-                }
-            }, 1200);
+            this._turnReturnGait = prevGait;
+            this._turnReturnTimer = 1.2;
+        } else if (this._turnReturnTimer > 0 && this._turnReturnGait) {
+            // Verleng de draaiwandeling bij snelle vervolgklik (bijv. 2x 90°)
+            this._turnReturnTimer = 1.2;
         }
     }
 
@@ -974,6 +1076,19 @@ export class CowBehavior {
 
         // 0. Reset procedurele botten naar hun basispositie om accumulatie te voorkomen
         this._resetProceduralBones();
+
+        // 0b. Deterministic dt-timer voor turn90 terugkeer naar rusthouding
+        if (this._turnReturnTimer > 0) {
+            this._turnReturnTimer -= dt;
+            if (this._turnReturnTimer <= 0) {
+                this._turnReturnTimer = 0;
+                const retGait = this._turnReturnGait;
+                this._turnReturnGait = null;
+                if (retGait && this.state.gait === 'walk') {
+                    this.setGait(retGait);
+                }
+            }
+        }
 
         // 1. Loopcyclus fase voortgang
         this._updateWalkPhase(dt);
@@ -1001,19 +1116,26 @@ export class CowBehavior {
         // 8. Klauw & Hoef Grondzekering (Voorkomt dat linksachter door het grondvlak zakt)
         this._applyGroundContactGuard(dt);
 
+        // 8b. Bewaar post-procedurele quaternionen voor accumulatievrije frame-herstel
+        this._commitProceduralBones();
+
         // 9. Telemetrie & UI
         this._updateStatusUI();
     }
 
     _updateWalkPhase(dt) {
         const walkAction = this.actions['walk'];
+        const isLocoGait = (this.state.gait === 'walk' || this.state.gait === 'walkSlow' || this.state.gait === 'trot' || this.state.gait === 'gallopPlay' || this.state.gait === 'backingUp');
+        const activeLoco = (this.currentAction && isLocoGait) ? this.currentAction : walkAction;
         const cadenceMod = this._computeCadenceWarp(this.walkCyclePhase);
         const mountSlowdown = this._mountBlend ? (1.0 - 0.70 * this._mountBlend) : 1.0;
-        if (walkAction && walkAction.isRunning()) {
-            const clipDur = walkAction.getClip().duration || 1.42;
-            this.walkCyclePhase = (walkAction.time / clipDur) % 1.0;
-            const effectiveScale = this._computeTimeScale() * cadenceMod * mountSlowdown;
-            walkAction.setEffectiveTimeScale(effectiveScale);
+        if (activeLoco && activeLoco.isRunning()) {
+            const clipDur = activeLoco.getClip().duration || 1.42;
+            this.walkCyclePhase = (activeLoco.time / clipDur) % 1.0;
+            if (isLocoGait) {
+                const effectiveScale = this._computeTimeScale() * (this.state.gait === 'walk' || this.state.gait === 'walkSlow' || this.state.gait === 'trot' ? cadenceMod : 1.0) * mountSlowdown;
+                activeLoco.setEffectiveTimeScale(effectiveScale);
+            }
         } else {
             const freq = (this.state.gait === 'trot' ? 1.6 : (this.state.gait === 'gallopPlay' ? 2.2 : 0.85)) * this.state.walkSpeed * cadenceMod * mountSlowdown;
             this.walkCyclePhase = (this.walkCyclePhase + dt * freq) % 1.0;
@@ -1033,22 +1155,27 @@ export class CowBehavior {
         if (gait === 'gallopPlay') {
             const suppress = this._mountBlend ? (1.0 - this._mountBlend) : 1.0;
             const leap = Math.sin(cycle * Math.PI * 2) * suppress;
-            // Basis-lift (-4.0) neutraliseert de ruwe FBX-clip dip; verticale sprong tot +0.18m
+            // RigRoot.position ligt in parent Armature-ruimte waar -Z gelijk is aan wereld +Y (omhoog):
+            // Basis-lift (-4.0 cm) neutraliseert de ruwe clip-dip; verticale sprong tot +0.20m
             if (this.bones.root) this.bones.root.position.z = -4.0 - Math.max(0, leap) * 16;
 
-            // Kop omlaag en bokken met achterpoten
-            this._applyLocalRot('neck1', (0.28 + leap * 0.15) * suppress, 0, 0);
-            this._applyLocalRot('head', -0.15 * suppress, 0, 0);
+            // Kop iets omlaag en licht oprichten tijdens sprong
+            this._applyAnatomicalRot('neck1', (0.24 + leap * 0.12) * suppress, 0, 0);
+            this._applyAnatomicalRot('head', -0.14 * suppress, 0, 0);
 
-            // Achterhand schopt alleen omhoog / bokt wanneer de romp zich in de vluchtfase bevindt
+            // Achterhand bokt omhoog & achterpoten schoppen naar achteren met brede klaring in galop
             const buck = Math.max(0, leap) * 0.30 * suppress;
-            this._applyLocalRot('spine1', buck * 0.15, 0, 0);
-            this._applyLocalRot('upperLegHL', buck * 0.40, 0, buck * 0.15);
-            this._applyLocalRot('upperLegHR', buck * 0.40, 0, -buck * 0.15);
+            const gallopClearance = (0.09 + buck * 0.12) * suppress;
+            this._applyAnatomicalRot('pelvis', buck * 0.15, 0, 0);
+            this._applyAnatomicalRot('spine1', -buck * 0.08, 0, 0);
+            this._applyAnatomicalRot('upperLegHL', -buck * 0.38,  gallopClearance, 0);
+            this._applyAnatomicalRot('upperLegHR', -buck * 0.38, -gallopClearance, 0);
+            this._applyAnatomicalRot('lowerLegHL', -buck * 0.18, 0, 0);
+            this._applyAnatomicalRot('lowerLegHR', -buck * 0.18, 0, 0);
 
             // Staart vrolijk omhoog gekruld over de rug
-            this._applyLocalRot('tail0', 0.85 * suppress, 0, 0);
-            this._applyLocalRot('tail1', 0.65 * suppress, 0, 0);
+            this._applyAnatomicalRot('tail0', 0.85 * suppress, 0, 0);
+            this._applyAnatomicalRot('tail1', 0.65 * suppress, 0, 0);
             return;
         } else {
             if (this.bones.root) this.bones.root.position.set(0, 0, 0);
@@ -1056,41 +1183,44 @@ export class CowBehavior {
 
         // ── B. Achteruitlopen (Backing Up) ───────────────────────────────────
         if (gait === 'backingUp') {
-            this._applyLocalRot('neck1', -0.18, 0, 0);
-            this._applyLocalRot('head', -0.12, 0, 0);
+            this._applyAnatomicalRot('neck1', -0.18, 0, 0);
+            this._applyAnatomicalRot('head', -0.12, 0, 0);
             const reversePhase = 1.0 - cycle;
-            this._applyLocalRot('upperLegFL', Math.sin(reversePhase * Math.PI * 2) * 0.20, 0, 0);
-            this._applyLocalRot('upperLegFR', Math.sin((reversePhase + 0.5) * Math.PI * 2) * 0.20, 0, 0);
+            this._applyAnatomicalRot('upperLegFL', Math.sin(reversePhase * Math.PI * 2) * 0.16, 0, 0);
+            this._applyAnatomicalRot('upperLegFR', Math.sin((reversePhase + 0.5) * Math.PI * 2) * 0.16, 0, 0);
             return;
         }
 
         // ── C. Ruststand / 3-Potenstand (Cocked Hock Standing) ───────────────
         if (gait === 'idleRest') {
-            // Eén achterpoot rust op de teen (aangetipt), gewicht op andere 3 poten
-            this._applyLocalRot('pelvis', 0, 0, 0.04);
-            this._applyLocalRot('upperLegHR', 0.08, 0, 0);
-            this._applyLocalRot('lowerLegHR', 0.24, 0, 0);
-            this._applyLocalRot('pasternHR', -0.16, 0, 0);
+            // Eén achterpoot (RA) rust op de teen (aangetipt), gewicht op andere 3 poten
+            this._applyAnatomicalRot('pelvis', 0, 0, 0.04);
+            this._applyAnatomicalRot('upperLegHR', -0.06, 0, 0);
+            this._applyAnatomicalRot('lowerLegHR', 0.22, 0, 0);
+            this._applyAnatomicalRot('pasternHR', -0.16, 0, 0);
+            this._applyStandingLameness();
             return;
         }
 
         // ── D. Voerhek Vreten (Eating at feed bunk) ───────────────────────────
         if (gait === 'eatingBunk') {
-            const reach = Math.sin(this.time * 1.5) * 0.08;
-            this._applyLocalRot('neck1', 0.55 + reach * 0.5, 0, 0);
-            this._applyLocalRot('head',  0.22, Math.sin(this.time * 2.0) * 0.12, 0);
-            this._applyLocalRot('jaw',   0.15 + Math.sin(this.time * 4.5) * 0.08, 0, 0);
+            // De 'eating'-clip buigt hals/kop al richting voerhekhoogte; subtiele reik & kauwbeweging
+            const reach = Math.sin(this.time * 1.5) * 0.06;
+            this._applyAnatomicalRot('neck1', 0.08 + reach * 0.5, 0, 0);
+            this._applyAnatomicalRot('head', -0.04, Math.sin(this.time * 2.0) * 0.10, 0);
+            this._applyAnatomicalRot('jaw',   0.12 + Math.sin(this.time * 4.5) * 0.08, 0, 0);
             return;
         }
 
         // ── E. Drinken (Drinking at trough) ──────────────────────────────────
         if (gait === 'drinking') {
-            this._applyLocalRot('neck1', 0.65, 0, 0);
-            this._applyLocalRot('head',  0.18, 0, 0);
+            // De 'drinking'-clip brengt de snuit omlaag richting waterbak; subtiele dip + slikgolf
+            this._applyAnatomicalRot('neck1', 0.04, 0, 0);
+            this._applyAnatomicalRot('head',  0.02, 0, 0);
             // Zuigende slikgolf
             const suck = Math.sin(this.time * 3.5) * 0.06;
-            this._applyLocalRot('jaw',   0.12 + suck, 0, 0);
-            this._applyLocalRot('neck2', suck * 0.4, 0, 0);
+            this._applyAnatomicalRot('jaw',   0.08 + suck, 0, 0);
+            this._applyAnatomicalRot('neck2', suck * 0.4, 0, 0);
             return;
         }
 
@@ -1102,8 +1232,8 @@ export class CowBehavior {
             const cycle = this.walkCyclePhase;
             const flSwing = Math.sin((cycle - 0.08) * Math.PI * 2);
             const frSwing = Math.sin((cycle - 0.58) * Math.PI * 2);
-            this._applyLocalRot('upperLegFL', 0, 0,  flSwing * 0.18);
-            this._applyLocalRot('upperLegFR', 0, 0, -frSwing * 0.18);
+            this._applyAnatomicalRot('upperLegFL',  flSwing * 0.18, 0, 0);
+            this._applyAnatomicalRot('upperLegFR', -frSwing * 0.18, 0, 0);
 
             this._applyLamenessModel(dt);
         } else if (gait === 'idle' || gait === 'idleRest') {
@@ -1155,12 +1285,14 @@ export class CowBehavior {
         }
 
         // ── 3. Rugboog / Kyfose (Sprecher et al. 1997) ───────────────────────
-        // Lumbale kromming stijgt met maximale hoefscore plus cumulatieve pijn
+        // Lumbale kromming stijgt met maximale hoefscore plus cumulatieve pijn:
+        // pelvis -rz (achterhand iets ingetrokken) + spine1..3 +rz (lumbale welving omhoog) + chest -rz compensatie
         const arch = (maxSev * 0.82 + meanSev * 0.32) * 0.18;
-        this._applyLocalRot('spine1', arch * 0.40, 0, 0);
-        this._applyLocalRot('spine2', arch * 0.35, 0, 0);
-        this._applyLocalRot('spine3', arch * 0.25, 0, 0);
-        this._applyLocalRot('pelvis', arch * 0.20, 0, 0);
+        this._applyAnatomicalRot('pelvis', -arch * 0.90, 0, 0);
+        this._applyAnatomicalRot('spine1',  arch * 0.25, 0, 0);
+        this._applyAnatomicalRot('spine2',  arch * 0.65, 0, 0);
+        this._applyAnatomicalRot('spine3',  arch * 0.45, 0, 0);
+        this._applyAnatomicalRot('chest',  -arch * 0.45, 0, 0);
         this.telemetry.spineArchDeg = arch * (180 / Math.PI);
 
         // ── 4. Kopknik & Lichaamsinzinking ("Down on Sound" & Body Dip) ────────
@@ -1191,9 +1323,9 @@ export class CowBehavior {
 
             if (leg === 'FL' || leg === 'FR') {
                 // VOORBEEN KREUPELHEID:
-                // Kop schiet krachtig OMHOOG (negatieve rx) op de pijnlijke voorhoef:
+                // Kop schiet krachtig OMHOOG (negatieve pitch / -rz) op de pijnlijke voorhoef:
                 totalNod -= s * pulseLame * 0.52;
-                // Kop en schoft zakken diep OMLAAG ("Down on sound", positieve rx) op de gezonde voorhoef:
+                // Kop en schoft zakken diep OMLAAG ("Down on sound", positieve pitch / +rz) op de gezonde voorhoef:
                 totalNod += s * pulseSound * 0.46;
 
                 // Lichaamsinzinking (Body dip) over de gezonde voorpoot:
@@ -1203,16 +1335,16 @@ export class CowBehavior {
                 // Schouderval: gezonde schouder zakt, zere schouder ontlast
                 const soundShoulder = (leg === 'FL') ? 'shoulderFR' : 'shoulderFL';
                 const lameShoulder  = (leg === 'FL') ? 'shoulderFL' : 'shoulderFR';
-                this._applyLocalRot(soundShoulder, pulseSound * s * 0.08, 0, 0);
-                this._applyLocalRot(lameShoulder, -pulseLame * s * 0.08, 0, 0);
+                this._applyAnatomicalRot(soundShoulder,  pulseSound * s * 0.08, 0, 0);
+                this._applyAnatomicalRot(lameShoulder,  -pulseLame  * s * 0.08, 0, 0);
 
-                // Laterale massa-uitwijking weg van de pijnlijke klauw (naar gezonde zijde):
-                const sideSign = isLeft ? 1 : -1; // links kreupel -> naar rechts (+X)
-                lateralSwayX += sideSign * s * pulseLame * 0.030;
-                lateralRoll  += sideSign * s * pulseLame * 0.055;
+                // Laterale massa-uitwijking weg van de pijnlijke klauw (naar gezonde zijde: +X = links, -X = rechts):
+                const rollSign = isLeft ? 1 : -1;
+                lateralSwayX += -rollSign * s * pulseLame * 0.030; // links kreupel -> naar rechts (-X)
+                lateralRoll  +=  rollSign * s * pulseLame * 0.055; // bovenkant helt naar rechts (+roll)
             } else {
                 // ACHTERBEEN KREUPELHEID:
-                // Kop duikt OMLAAG (positieve rx) op de pijnlijke achterhoef om gewicht naar de voorhand te trekken:
+                // Kop duikt OMLAAG (+pitch / +rz) op de pijnlijke achterhoef om gewicht naar de voorhand te trekken:
                 totalNod += s * pulseLame * 0.44;
                 // Kop herstelt op het gezonde achterbeen:
                 totalNod -= s * pulseSound * 0.22;
@@ -1222,9 +1354,9 @@ export class CowBehavior {
                 bodyDip += s * pulseLame * 0.020;
 
                 // Coxitis hike (bekken trekt omhoog aan zere zijde, zakt door aan gezonde zijde):
-                const sideSign = isLeft ? 1 : -1;
-                lateralSwayX += sideSign * s * pulseLame * 0.032;
-                lateralRoll  += sideSign * s * pulseLame * 0.065;
+                const rollSign = isLeft ? 1 : -1;
+                lateralSwayX += -rollSign * s * pulseLame * 0.032; // links kreupel -> naar rechts (-X)
+                lateralRoll  +=  rollSign * s * pulseLame * 0.065; // +roll tilt linkerheup omhoog
             }
         });
 
@@ -1233,19 +1365,18 @@ export class CowBehavior {
             totalNod += (sev.FL + sev.FR) * 0.16; // naar beneden gestrekt
         }
 
-        this._applyLocalRot('neck1', totalNod * 0.48, 0, 0);
-        this._applyLocalRot('neck2', totalNod * 0.32, 0, 0);
-        this._applyLocalRot('head',  totalNod * 0.28, 0, -lateralRoll * 0.3);
+        this._applyAnatomicalRot('neck1', totalNod * 0.48, 0, 0);
+        this._applyAnatomicalRot('neck2', totalNod * 0.32, 0, 0);
+        this._applyAnatomicalRot('head',  totalNod * 0.28, 0, -lateralRoll * 0.3);
 
         // Zwaartepunt verplaatsing (inzinken / hinken):
         if (this.bones.root) {
-            // Local Z = -100 * world Y (verticale inzinking)
-            // Local X = 100 * world X (laterale massa-uitwijking)
+            // RigRoot.position ligt in Armature-ruimte: -Z = wereld +Y (omhoog), +X = wereld +X (links)
             this.bones.root.position.z += -bodyDip * 100;
             this.bones.root.position.x += lateralSwayX * 100;
         }
-        this._applyLocalRot('pelvis', 0, 0, lateralRoll);
-        this._applyLocalRot('chest',  0, 0, lateralRoll * 0.6);
+        this._applyAnatomicalRot('pelvis', 0, 0, lateralRoll);
+        this._applyAnatomicalRot('chest',  0, 0, lateralRoll * 0.6);
         this.telemetry.headNodDeg = totalNod * (180 / Math.PI);
 
         // ── 5. Standfase Ontlasting per Hoef (Flower & Weary 2006; Sprecher 1997) ──
@@ -1266,7 +1397,7 @@ export class CowBehavior {
                 const abduct = Math.sin(swingNorm * Math.PI) * s * 0.22;
                 const sideSign = (leg === 'HL') ? 1 : -1;
                 const boneKey = (leg === 'HL') ? 'upperLegHL' : 'upperLegHR';
-                this._applyLocalRot(boneKey, 0, sideSign * abduct, 0);
+                this._applyAnatomicalRot(boneKey, 0, sideSign * abduct, 0);
                 totalAbductDeg = Math.max(totalAbductDeg, Math.abs(abduct * (180 / Math.PI)));
             }
         });
@@ -1276,7 +1407,7 @@ export class CowBehavior {
         const rearDiff = sev.HL - sev.HR;
         const frontDiff = sev.FL - sev.FR;
         const netTilt = (rearDiff * 0.07 + frontDiff * 0.04) * Math.sin(cycle * Math.PI * 2);
-        this._applyLocalRot('pelvis', 0, 0, netTilt);
+        this._applyAnatomicalRot('pelvis', 0, 0, netTilt);
         this.telemetry.pelvicTiltDeg = (lateralRoll + netTilt) * (180 / Math.PI);
     }
 
@@ -1320,17 +1451,18 @@ export class CowBehavior {
         if (maxScore >= 3.0) {
             // Sprecher et al. (1997): Score 1 & 2 zijn vlak in stand; rugboog in stilstand treedt pas op vanaf score 3
             const arch = (maxScore - 2.0) / 3.0 * 0.16;
-            this._applyLocalRot('spine1', arch * 0.40, 0, 0);
-            this._applyLocalRot('spine2', arch * 0.35, 0, 0);
-            this._applyLocalRot('spine3', arch * 0.25, 0, 0);
-            this._applyLocalRot('pelvis', arch * 0.20, 0, 0);
+            this._applyAnatomicalRot('pelvis', -arch * 0.90, 0, 0);
+            this._applyAnatomicalRot('spine1',  arch * 0.25, 0, 0);
+            this._applyAnatomicalRot('spine2',  arch * 0.65, 0, 0);
+            this._applyAnatomicalRot('spine3',  arch * 0.45, 0, 0);
+            this._applyAnatomicalRot('chest',  -arch * 0.45, 0, 0);
             this.telemetry.spineArchDeg = arch * (180 / Math.PI);
 
             // Bekken kantelt licht weg van de pijnlijkste poot om gewicht te verplaatsen
             const rearDiff = (hScores.HL || 1) - (hScores.HR || 1);
             if (Math.abs(rearDiff) > 0.4) {
                 const sideSign = rearDiff > 0 ? 1 : -1;
-                this._applyLocalRot('pelvis', 0, 0, sideSign * Math.abs(rearDiff) * 0.025);
+                this._applyAnatomicalRot('pelvis', 0, 0, sideSign * Math.abs(rearDiff) * 0.025);
             }
         } else {
             // Score 1 en 2: ruglijn is vlak in stand
@@ -1351,13 +1483,15 @@ export class CowBehavior {
             const flStance = Math.sin((cycle - GAIT_STRIKE_PHASES.FL + 1.0) % 1.0 * Math.PI * 2);
             const frStance = Math.sin((cycle - GAIT_STRIKE_PHASES.FR + 1.0) % 1.0 * Math.PI * 2);
 
-            if (this.bones.shoulderFL) {
-                this.bones.shoulderFL.position.y = Math.max(0, flStance) * 0.04;
-                this._applyLocalRot('shoulderFL', flStance * 0.05, 0, 0);
+            if (this.bones.shoulderFL && this.bones.shoulderFL._basePos) {
+                const c = this.bones.shoulderFL;
+                c.position.y = c._basePos.y * (c.scale ? c.scale.y : 1) - Math.max(0, flStance) * 4.0;
+                this._applyAnatomicalRot('shoulderFL', flStance * 0.05, 0, 0);
             }
-            if (this.bones.shoulderFR) {
-                this.bones.shoulderFR.position.y = Math.max(0, frStance) * 0.04;
-                this._applyLocalRot('shoulderFR', frStance * 0.05, 0, 0);
+            if (this.bones.shoulderFR && this.bones.shoulderFR._basePos) {
+                const c = this.bones.shoulderFR;
+                c.position.y = c._basePos.y * (c.scale ? c.scale.y : 1) - Math.max(0, frStance) * 4.0;
+                this._applyAnatomicalRot('shoulderFR', frStance * 0.05, 0, 0);
             }
         }
     }
@@ -1374,97 +1508,124 @@ export class CowBehavior {
         if (this.eatingModel) this.eatingModel.visible = false;
 
         const gait = this.state.gait;
+        const isSternal = (gait === 'lyingSternal' || gait === 'lying');
+        const isFlankSleep = (gait === 'lyingSleepFlank');
+        const isDowner = (gait === 'downerCow' || gait === 'downer' || gait === 'fallen');
+        const isLateral = (gait === 'lyingLateral' || gait === 'lyingSleep');
+        const isRecumbent = (isSternal || isFlankSleep || isDowner || isLateral || gait === 'lieDown');
+
+        if (this.sleepFlankFactor === undefined) this.sleepFlankFactor = 0;
+        if (this.downerFactor === undefined) this.downerFactor = 0;
+        if (this.boxHangingFactor === undefined) this.boxHangingFactor = 0;
+
+        if (!isRecumbent) {
+            // Staande/lopende gangen mogen nooit met zijligging-kanteling of opstaande slaap/downer-kromming lekken
+            this.lateralLyingFactor = 0;
+            this.model.rotation.z = 0;
+            if (gait === 'standUp') {
+                this.sleepFlankFactor += (0.0 - this.sleepFlankFactor) * Math.min(1.0, dt * 6.0);
+                this.downerFactor += (0.0 - this.downerFactor) * Math.min(1.0, dt * 6.0);
+            } else {
+                this.sleepFlankFactor = 0;
+                this.downerFactor = 0;
+            }
+        } else {
+            this.boxHangingFactor = 0;
+        }
 
         // 1. Borstligging (Sternal Recumbency): Ritmische borstademhaling
-        const isSternal = (gait === 'lyingSternal' || gait === 'lying');
         if (isSternal) {
             const breath = Math.sin(this.time * 2.2) * 0.012;
-            this._applyLocalRot('chest', breath, 0, 0);
+            this._applyAnatomicalRot('chest', breath, 0, 0);
         }
 
         // 2. REM-slaap: Borstligging met kop op de flank (Jan Hulsen Koesignalen: 30-45 min per dag)
-        const isFlankSleep = (gait === 'lyingSleepFlank');
-        const targetFlankSleep = isFlankSleep ? 1.0 : 0.0;
-        if (this.sleepFlankFactor === undefined) this.sleepFlankFactor = 0;
+        // Wacht bij terugkeer uit zijligging tot de romp weer rechtop op het borstbeen ligt
+        const targetFlankSleep = (isFlankSleep && this.lateralLyingFactor < 0.08) ? 1.0 : 0.0;
         this.sleepFlankFactor += (targetFlankSleep - this.sleepFlankFactor) * Math.min(1.0, dt * 3.5);
 
         if (this.sleepFlankFactor > 0.005) {
             const sf = this.sleepFlankFactor;
-            // Spines & borstkas buigen subtiel mee naar de linkerflank
-            this._applyLocalRot('spine1', 0, sf * 0.06, 0);
-            this._applyLocalRot('spine2', 0, sf * 0.12, 0);
-            this._applyLocalRot('chest',  0, sf * 0.16, 0);
+            // Spines & borstkas buigen mee naar de linkerflank (-yaw = -ry)
+            this._applyAnatomicalRot('spine1', 0, -sf * 0.10, 0);
+            this._applyAnatomicalRot('spine2', 0, -sf * 0.18, 0);
+            this._applyAnatomicalRot('spine3', 0, -sf * 0.16, 0);
+            this._applyAnatomicalRot('chest',  0, -sf * 0.26, 0);
 
-            // Cervicale wervels krullen natuurlijk naar de linkerflank
-            this._applyLocalRot('neck1', sf * 0.08, sf * 0.38, sf * 0.12);
-            this._applyLocalRot('neck2', sf * 0.06, sf * 0.36, sf * 0.10);
-            this._applyLocalRot('neck3', sf * 0.04, sf * 0.28, sf * 0.06);
-            this._applyLocalRot('head',  sf * 0.10, sf * 0.42, sf * 0.05);
+            // Cervicale wervels krullen natuurlijk achterlangs tegen de linkerflank (pitch=+rz, yaw=-ry, roll=rx)
+            this._applyAnatomicalRot('neck1', sf * 0.06, -sf * 0.48, -sf * 0.05);
+            this._applyAnatomicalRot('neck2', sf * 0.04, -sf * 0.45, -sf * 0.05);
+            this._applyAnatomicalRot('neck3', sf * 0.02, -sf * 0.38, -sf * 0.04);
+            this._applyAnatomicalRot('neck4', sf * 0.00, -sf * 0.30, -sf * 0.03);
+            this._applyAnatomicalRot('head',  sf * 0.04, -sf * 0.42,  sf * 0.08);
 
-            // Slappe oren in diepe REM-atonia
-            this._applyLocalRot('earL',  0, 0, sf * 0.40);
-            this._applyLocalRot('earR',  0, 0, -sf * 0.40);
+            // Slappe oren in diepe REM-atonia (achter & neer)
+            this._applyAnatomicalRot('earL', -sf * 0.20, -sf * 0.35, 0);
+            this._applyAnatomicalRot('earR', -sf * 0.20, -sf * 0.35, 0);
 
-            // Ogen volledig gesloten tijdens REM-slaap
-            if (this.bones.eyelidL) this.bones.eyelidL.scale.y = 1.0 - sf * 0.95;
-            if (this.bones.eyelidR) this.bones.eyelidR.scale.y = 1.0 - sf * 0.95;
+            // Ogen volledig gesloten tijdens REM-slaap (+rz op oogleden)
+            this._applyAnatomicalRot('eyelidL', sf * 1.15, 0, 0);
+            this._applyAnatomicalRot('eyelidR', sf * 1.15, 0, 0);
         }
 
         // 3. Downer Koe (Melkziekte / Paresis Puerperalis / Hypocalcemia Stadium 2)
-        const isDowner = (gait === 'downerCow' || gait === 'downer' || gait === 'fallen');
-        const targetDowner = isDowner ? 1.0 : 0.0;
-        if (this.downerFactor === undefined) this.downerFactor = 0;
+        const targetDowner = (isDowner && this.lateralLyingFactor < 0.08) ? 1.0 : 0.0;
         this.downerFactor += (targetDowner - this.downerFactor) * Math.min(1.0, dt * 3.5);
 
         if (this.downerFactor > 0.005) {
             const df = this.downerFactor;
             // Slappe paretische bekkentilt (spierzwakte en verminderde tonus in achterhand)
-            this._applyLocalRot('pelvis', 0, 0, df * 0.06);
+            this._applyAnatomicalRot('pelvis', 0, 0, df * 0.06);
 
             // Pathognomonische S-bocht van de cervicale wervelkolom bij melkziekte (Radostits & Blowey)
             // Nek knikt zijwaarts en zakt omlaag; kop rust zwaar en apathisch op de schouder/borstwand
-            this._applyLocalRot('neck1', df * 0.16, df * 0.34, -df * 0.12);
-            this._applyLocalRot('neck2', df * 0.14, df * 0.36, -df * 0.10);
-            this._applyLocalRot('neck3', df * 0.08, df * 0.26, -df * 0.06);
-            this._applyLocalRot('head',  df * 0.20, df * 0.26,  df * 0.20);
+            this._applyAnatomicalRot('neck1', df * 0.18,  df * 0.34,  df * 0.10);
+            this._applyAnatomicalRot('neck2', df * 0.14,  df * 0.36,  df * 0.08);
+            this._applyAnatomicalRot('neck3', df * 0.08, -df * 0.20, -df * 0.06);
+            this._applyAnatomicalRot('head',  df * 0.22, -df * 0.18,  df * 0.14);
 
             // Bilaterale oorparalyse: koude, slappe afhangende oren
-            this._applyLocalRot('earL', df * 0.35, 0, df * 0.45);
-            this._applyLocalRot('earR', df * 0.35, 0, -df * 0.45);
+            this._applyAnatomicalRot('earL', -df * 0.25, -df * 0.45, 0);
+            this._applyAnatomicalRot('earR', -df * 0.25, -df * 0.45, 0);
 
-            // Doffe, halfgesloten comateuze ogen
-            if (this.bones.eyelidL) this.bones.eyelidL.scale.y = 1.0 - df * 0.65;
-            if (this.bones.eyelidR) this.bones.eyelidR.scale.y = 1.0 - df * 0.65;
+            // Doffe, halfgesloten comateuze ogen (+rz op oogleden)
+            this._applyAnatomicalRot('eyelidL', df * 0.65, 0, 0);
+            this._applyAnatomicalRot('eyelidR', df * 0.65, 0, 0);
         }
 
         // 4. Echte Zijligging (Lateral Recumbency)
-        const isLateral = (gait === 'lyingLateral' || gait === 'lyingSleep');
         const targetLateral = isLateral ? 1.0 : 0.0;
-        this.lateralLyingFactor += (targetLateral - this.lateralLyingFactor) * Math.min(1.0, dt * 3.5);
+        if (isRecumbent) {
+            this.lateralLyingFactor += (targetLateral - this.lateralLyingFactor) * Math.min(1.0, dt * 3.5);
+        }
 
         if (this.lateralLyingFactor > 0.005) {
             const lf = this.lateralLyingFactor;
-            // Kanteling van de gehele romp plat op de ribbenwand (80 graden roll)
+            // Kanteling van de gehele romp plat op de ribbenwand (80 graden roll) + bodemhoogte-compensatie
             this.model.rotation.z = -lf * (Math.PI * 0.44);
-            this.model.position.y = 0.005 + lf * 0.12;
+            this.model.position.y = 0.005 + lf * 0.33;
 
-            // Poten ontspannen los uitgestrekt over de vloer
-            this._applyLocalRot('upperLegFL', 0, 0, lf * 0.25);
-            this._applyLocalRot('upperLegFR', 0, 0, lf * 0.18);
-            this._applyLocalRot('upperLegHL', 0, 0, lf * 0.30);
-            this._applyLocalRot('upperLegHR', 0, 0, lf * 0.20);
+            // Poten ontspannen los uitgestrekt over de vloer (swing = +rz)
+            this._applyAnatomicalRot('upperLegFL', lf * 0.25, 0, 0);
+            this._applyAnatomicalRot('upperLegFR', lf * 0.18, 0, 0);
+            this._applyAnatomicalRot('upperLegHL', lf * 0.30, 0, 0);
+            this._applyAnatomicalRot('upperLegHR', lf * 0.20, 0, 0);
 
-            // Hals en kop plat op het strooilagbed
-            this._applyLocalRot('neck1', lf * 0.10, 0, lf * 0.15);
-            this._applyLocalRot('head',  lf * 0.08, lf * 0.12, 0);
+            // Hals en kop ontspannen richting de vloer (links = -yaw omdat linkerflank op het stro ligt)
+            this._applyAnatomicalRot('neck1', lf * 0.10, -lf * 0.18, lf * 0.15);
+            this._applyAnatomicalRot('head',  lf * 0.08, -lf * 0.10, lf * 0.10);
+
+            // Staart zakt ontspannen naar links (-yaw -> omlaag naar de vloer) i.p.v. omhoog te steken
+            this._applyAnatomicalRot('tail0', -lf * 0.15, -lf * 0.32, 0);
+            this._applyAnatomicalRot('tail1', -lf * 0.10, -lf * 0.22, 0);
 
             // Oren ontspannen op de vloer
-            this._applyLocalRot('earL', 0, 0, lf * 0.35);
-            this._applyLocalRot('earR', 0, 0, -lf * 0.35);
+            this._applyAnatomicalRot('earL', -lf * 0.15, -lf * 0.30, 0);
+            this._applyAnatomicalRot('earR', -lf * 0.15, -lf * 0.30, 0);
 
             // Ogen gesloten in diepe zijligging
-            if (this.bones.eyelidL) this.bones.eyelidL.scale.y = 1.0 - lf * 0.90;
-            if (this.bones.eyelidR) this.bones.eyelidR.scale.y = 1.0 - lf * 0.90;
+            this._applyAnatomicalRot('eyelidL', lf * 1.15, 0, 0);
+            this._applyAnatomicalRot('eyelidR', lf * 1.15, 0, 0);
         } else if (!isLateral && this.model.rotation.z !== 0) {
             this.model.rotation.z = 0;
         }
@@ -1472,18 +1633,22 @@ export class CowBehavior {
         // 5. DeLaval Boxhangen / Wachtstand (Perching in cubicle: signaal van aarzeling, pijnlijke knieën of harde box)
         const isBoxHanging = (gait === 'boxHanging');
         const targetBoxHanging = isBoxHanging ? 1.0 : 0.0;
-        if (this.boxHangingFactor === undefined) this.boxHangingFactor = 0;
-        this.boxHangingFactor += (targetBoxHanging - this.boxHangingFactor) * Math.min(1.0, dt * 3.5);
+        if (!isRecumbent) {
+            this.boxHangingFactor += (targetBoxHanging - this.boxHangingFactor) * Math.min(1.0, dt * 3.5);
+        }
 
         if (this.boxHangingFactor > 0.01) {
             const bf = this.boxHangingFactor;
-            // Voorpoten hoger op ligboxdrempel, kyfose in lendenwervels, kop voorwaarts gehouden, oren alert zijwaarts
-            this._applyLocalRot('spine1', 0, 0, bf * 0.06);
-            this._applyLocalRot('spine2', 0, 0, bf * 0.08);
-            this._applyLocalRot('neck1', -bf * 0.10, 0, 0);
-            this._applyLocalRot('head',   bf * 0.14, 0, 0);
-            this._applyLocalRot('earL',   0, -bf * 0.30, bf * 0.15);
-            this._applyLocalRot('earR',   0,  bf * 0.30, -bf * 0.15);
+            // Kyfose in lendenwervels (met borstcompensatie), kop voorwaarts/alert gehouden, oren alert omhoog & voorwaarts
+            this._applyAnatomicalRot('pelvis', -bf * 0.10, 0, 0);
+            this._applyAnatomicalRot('spine1',  bf * 0.04, 0, 0);
+            this._applyAnatomicalRot('spine2',  bf * 0.08, 0, 0);
+            this._applyAnatomicalRot('spine3',  bf * 0.04, 0, 0);
+            this._applyAnatomicalRot('chest',  -bf * 0.06, 0, 0);
+            this._applyAnatomicalRot('neck1',  -bf * 0.10, 0, 0);
+            this._applyAnatomicalRot('head',    bf * 0.12, 0, 0);
+            this._applyAnatomicalRot('earL',    bf * 0.15, bf * 0.25, 0);
+            this._applyAnatomicalRot('earR',    bf * 0.15, bf * 0.25, 0);
         }
     }
 
@@ -1493,6 +1658,62 @@ export class CowBehavior {
 
     _applyComprehensiveEthology(dt) {
         const t = this.time;
+
+        // Update overgangsblends voor ethologische hoofd-/halshoudingen vooraf
+        if (this._threatBlend === undefined) this._threatBlend = 0.0;
+        this._threatBlend = THREE.MathUtils.damp(this._threatBlend, this.state.headButtThreat ? 1.0 : 0.0, 4.0, dt);
+
+        if (this._mountBlend === undefined) this._mountBlend = 0.0;
+        this._mountBlend = THREE.MathUtils.damp(this._mountBlend, this.state.mounting ? 1.0 : 0.0, 3.5, dt);
+
+        if (this._flehmenBlend === undefined) this._flehmenBlend = 0.0;
+        this._flehmenBlend = THREE.MathUtils.damp(this._flehmenBlend, this.state.flehmen ? 1.0 : 0.0, 4.0, dt);
+
+        if (this._bellowBlend === undefined) this._bellowBlend = 0.0;
+        this._bellowBlend = THREE.MathUtils.damp(this._bellowBlend, this.state.bellowing ? 1.0 : 0.0, 4.0, dt);
+
+        // Stabiliseer ambient hoofd-/halsdraaiing uit idle-clips wanneer een gerichte kop-ethologie actief is
+        // (voorkomt dat loeien, bespringen, kopschudden, pijngezicht, flanklikken e.d. scheef op een rondkijk-keyframe worden opgeteld)
+        const isIdleClip = (this.state.gait === 'idle' || this.state.gait === 'idleRest');
+        let headStabilize = (this._mountBlend > 0.001) ? this._mountBlend : 0.0;
+        if (isIdleClip) {
+            headStabilize = Math.max(
+                headStabilize,
+                this._threatBlend,
+                this._flehmenBlend,
+                this._bellowBlend,
+                (this.state.flankLicking || this.state.allogroomingActive || this.state.allogroomingReceiver ||
+                 this.state.headAversion || this.state.socialSniffing || this.state.lethargic ||
+                 this.state.heatStress || this.state.headShake || this.state.bovinePainFace) ? 1.0 : 0.0
+            );
+        }
+        if (headStabilize > 0.001) {
+            ['neck1', 'neck2', 'neck3', 'neck4', 'head'].forEach(k => {
+                const bone = this.bones[k];
+                if (bone && bone._baseQuat) {
+                    this._markBoneProcedural(bone);
+                    bone.quaternion.slerp(bone._baseQuat, headStabilize);
+                }
+            });
+        }
+        // Stabiliseer oren uit idle-clips wanneer procedurele oor-ethologie actief is (voorkomt 70° clip-asymmetrie)
+        if (isIdleClip) {
+            const bothEarStab = Math.max(
+                this._threatBlend,
+                (this.state.headShake || this.state.bovinePainFace || this.state.lethargic ||
+                 this.state.heatStress || this.state.allogroomingReceiver || this.state.headAversion) ? 1.0 : 0.0
+            );
+            const earLStab = Math.max(bothEarStab, this.state.earFlickL ? 1.0 : 0.0);
+            const earRStab = Math.max(bothEarStab, this.state.earFlickR ? 1.0 : 0.0);
+            if (earLStab > 0.001 && this.bones.earL && this.bones.earL._baseQuat) {
+                this._markBoneProcedural(this.bones.earL);
+                this.bones.earL.quaternion.slerp(this.bones.earL._baseQuat, earLStab);
+            }
+            if (earRStab > 0.001 && this.bones.earR && this.bones.earR._baseQuat) {
+                this._markBoneProcedural(this.bones.earR);
+                this.bones.earR.quaternion.slerp(this.bones.earR._baseQuat, earRStab);
+            }
+        }
 
         // ── A. Herkauwen (50-70 bpm + slokdarmslik + Jan Hulsen Kauwslagenteller) ──
         const isComatoseOrAsleep = (this.state.gait === 'downerCow' || this.state.gait === 'downer' ||
@@ -1509,8 +1730,8 @@ export class CowBehavior {
             if (this.ruminatePaused) {
                 this.ruminatePauseTimer -= dt;
                 const swallow = Math.sin((3.5 - this.ruminatePauseTimer) * 4.0);
-                this._applyLocalRot('neck1', swallow * 0.05, 0, 0);
-                this._applyLocalRot('neck2', swallow * 0.04, 0, 0);
+                this._applyAnatomicalRot('neck1', swallow * 0.05, 0, 0);
+                this._applyAnatomicalRot('neck2', swallow * 0.04, 0, 0);
                 if (this.ruminatePauseTimer <= 0) {
                     this.ruminatePaused = false;
                     this.ruminateCycle = 0;
@@ -1525,11 +1746,11 @@ export class CowBehavior {
                 const lateralGrind = Math.sin(angle) * 0.035;
                 const rollGrind    = Math.cos(angle) * 0.012;
                 const verticalMicro= Math.max(0, Math.cos(angle)) * 0.005; // minimale speling tussen kauwslagen
-                this._applyLocalRot('jaw', verticalMicro, lateralGrind, rollGrind);
+                this._applyAnatomicalRot('jaw', verticalMicro, lateralGrind, rollGrind);
 
-                if (this.bones.tongue1) this.bones.tongue1.rotation.set(0, 0, 0);
-                if (this.bones.tongue2) this.bones.tongue2.rotation.set(0, 0, 0);
-                if (this.bones.tongue3) this.bones.tongue3.rotation.set(0, 0, 0);
+                if (this.bones.tongue1) { this._markBoneProcedural(this.bones.tongue1); this.bones.tongue1.rotation.set(0, 0, 0); }
+                if (this.bones.tongue2) { this._markBoneProcedural(this.bones.tongue2); this.bones.tongue2.rotation.set(0, 0, 0); }
+                if (this.bones.tongue3) { this._markBoneProcedural(this.bones.tongue3); this.bones.tongue3.rotation.set(0, 0, 0); }
 
                 // Jan Hulsen norm: 55-65 slagen per brok
                 if (chews >= 58 || this.bolusChewTime > 48.0) {
@@ -1546,17 +1767,19 @@ export class CowBehavior {
         if (this.state.heatStress) {
             const pant = Math.max(1, this.state.pantingScore || 3);
             this.telemetry.currentPantingScore = pant;
-            this.state.breathingRate = 50 + pant * 15; // 65 - 110 bpm
+            // Laat this.state.breathingRate ongemoeid zodat de basissnelheid na uitschakelen behouden blijft
 
-            this._applyLocalRot('neck1', 0.15 + pant * 0.04, 0, 0);
-            this._applyLocalRot('head', -0.08 - pant * 0.03, 0, 0);
+            this._applyAnatomicalRot('neck1', 0.15 + pant * 0.04, 0, 0);
+            this._applyAnatomicalRot('head', -0.08 - pant * 0.03, 0, 0);
+            this._applyAnatomicalRot('earL', -0.10, -0.15, 0);
+            this._applyAnatomicalRot('earR', -0.10, -0.15, 0);
 
-            if (pant >= 2) this._applyLocalRot('jaw', 0.25 + pant * 0.08, 0, 0);
+            if (pant >= 2) this._applyAnatomicalRot('jaw', 0.18 + pant * 0.05, 0, 0);
             if (pant >= 3) {
-                // Tong steekt uit bek
-                if (this.bones.tongue1) this._applyLocalRot('tongue1', 0.28, 0, 0);
-                if (this.bones.tongue2) this._applyLocalRot('tongue2', 0.36, 0, 0);
-                if (this.bones.tongue3) this._applyLocalRot('tongue3', 0.22, 0, 0);
+                // Tong krult omlaag over de onderlip uit de open bek (+rz)
+                if (this.bones.tongue1) this._applyAnatomicalRot('tongue1', 0.14, 0, 0);
+                if (this.bones.tongue2) this._applyAnatomicalRot('tongue2', 0.18, 0, 0);
+                if (this.bones.tongue3) this._applyAnatomicalRot('tongue3', 0.12, 0, 0);
             }
         } else {
             this.telemetry.currentPantingScore = 0;
@@ -1564,134 +1787,136 @@ export class CowBehavior {
 
         // ── C. Flanklikken (Self-Grooming) ───────────────────────────────────
         if (this.state.flankLicking) {
-            // Diepe C-boog van hals en kop naar de linkerflank
-            this._applyLocalRot('spine2', 0, 0.15, 0);
-            this._applyLocalRot('chest',  0, 0.25, 0);
-            this._applyLocalRot('neck1',  0.20, 0.65, 0);
-            this._applyLocalRot('neck2',  0.15, 0.50, 0);
-            this._applyLocalRot('head',   0.10, 0.40, 0);
-            this._applyLocalRot('jaw',    0.14 + Math.sin(t * 5.0) * 0.08, 0, 0);
-            if (this.bones.tongue1) this._applyLocalRot('tongue1', 0.20 + Math.sin(t * 5.0) * 0.1, 0, 0);
+            // Diepe C-boog van wervelkolom, hals en kop naar de linkerflank (-ry = links)
+            this._applyAnatomicalRot('spine1', 0, -0.10, 0);
+            this._applyAnatomicalRot('spine2', 0, -0.18, 0);
+            this._applyAnatomicalRot('spine3', 0, -0.16, 0);
+            this._applyAnatomicalRot('chest',  0, -0.22, 0);
+            this._applyAnatomicalRot('neck1',  0.12, -0.45, 0);
+            this._applyAnatomicalRot('neck2',  0.10, -0.40, 0);
+            this._applyAnatomicalRot('neck3',  0.08, -0.35, 0);
+            this._applyAnatomicalRot('neck4',  0.06, -0.28, 0);
+            this._applyAnatomicalRot('head',   0.08, -0.32, 0);
+            this._applyAnatomicalRot('jaw',    0.14 + Math.sin(t * 5.0) * 0.06, 0, 0);
+            if (this.bones.tongue1) this._applyAnatomicalRot('tongue1', 0.14 + Math.sin(t * 5.0) * 0.08, 0, 0);
         }
 
         // ── D. Pootstampen tegen vliegen ────────────────────────────────────
         if (this.state.footStamping) {
             const stampCycle = Math.sin(t * 8.0);
             if (stampCycle > 0) {
-                this._applyLocalRot('upperLegFR', -stampCycle * 0.25, 0, 0);
-                this._applyLocalRot('lowerLegFR',  stampCycle * 0.55, 0, 0);
+                // Schouder & elleboog iets voorwaarts/omhoog, voorknie (carpus = pasternFR) krachtig naar achteren buigen
+                this._applyAnatomicalRot('upperLegFR',  stampCycle * 0.30, 0, 0);
+                this._applyAnatomicalRot('lowerLegFR',  stampCycle * 0.40, 0, 0);
+                this._applyAnatomicalRot('pasternFR',  -stampCycle * 1.15, 0, 0);
+                this._applyAnatomicalRot('hoofFR',     -stampCycle * 0.25, 0, 0);
             }
         }
 
         // ── E. Dreighouding (Head-Butting Threat) ────────────────────────────
-        if (this._threatBlend === undefined) this._threatBlend = 0.0;
-        const targetThreat = this.state.headButtThreat ? 1.0 : 0.0;
-        this._threatBlend = THREE.MathUtils.damp(this._threatBlend, targetThreat, 4.0, dt);
         const tb = this._threatBlend;
         if (tb > 0.001) {
-            this._applyLocalRot('neck1', 0.48 * tb, 0, 0); // Kop laag bij de grond
-            this._applyLocalRot('head',  0.30 * tb, 0, 0); // Hoorns/voorhoofd frontaal
-            this._applyLocalRot('earL',  0, 0, -0.45 * tb); // Oren naar achter gedraaid
-            this._applyLocalRot('earR',  0, 0,  0.45 * tb);
+            this._applyAnatomicalRot('neck1', 0.48 * tb, 0, 0); // Kop laag bij de grond
+            this._applyAnatomicalRot('head',  0.30 * tb, 0, 0); // Hoorns/voorhoofd frontaal
+            this._applyAnatomicalRot('earL', -0.45 * tb, -0.15 * tb, 0); // Beide oren naar achter gedraaid
+            this._applyAnatomicalRot('earR', -0.45 * tb, -0.15 * tb, 0);
         }
 
         // ── F. Bespringen / Rijden (Mounting Behavior) ───────────────────────
-        if (this._mountBlend === undefined) this._mountBlend = 0.0;
-        const targetMount = this.state.mounting ? 1.0 : 0.0;
-        this._mountBlend = THREE.MathUtils.damp(this._mountBlend, targetMount, 3.5, dt);
         const mb = this._mountBlend;
 
         if (mb > 0.001) {
-            // Slerp voorbeenbotten naar baseQuat om de dynamische stapzwaai van loopgangen
-            // vloeiend te dempen naar de natuurlijke gedragen klemhouding
-            ['collarFL', 'collarFR', 'upperLegFL', 'upperLegFR', 'lowerLegFL', 'lowerLegFR', 'pasternFL', 'pasternFR'].forEach(k => {
+            // Slerp romp en alle 4 ledematen naar baseQuat om stapzwaai/rompdraaiing uit walk/idle
+            // zuiver te neutraliseren naar een stabiele, symmetrische steun- en klemhouding
+            ['pelvis', 'spine1', 'spine2', 'spine3', 'chest',
+             'collarFL', 'collarFR', 'upperLegFL', 'upperLegFR', 'lowerLegFL', 'lowerLegFR', 'pasternFL', 'pasternFR', 'hoofFL', 'hoofFR',
+             'upperLegHL', 'upperLegHR', 'lowerLegHL', 'lowerLegHR', 'pasternHL', 'pasternHR', 'hoofHL', 'hoofHR'].forEach(k => {
                 const bone = this.bones[k];
                 if (bone && bone._baseQuat) {
-                    bone.quaternion.slerp(bone._baseQuat, mb * 0.85);
+                    this._markBoneProcedural(bone);
+                    bone.quaternion.slerp(bone._baseQuat, mb);
                 }
             });
 
-            // 1. Bekken en Wervelkolom: Oprichting van de voorhand (Rearing / Upward pitch)
-            this._applyLocalRot('pelvis', -0.52 * mb, 0, 0);
-            this._applyLocalRot('spine1', -0.10 * mb, 0, 0);
-            this._applyLocalRot('spine2', -0.06 * mb, 0, 0);
-            this._applyLocalRot('spine3', -0.03 * mb, 0, 0);
+            // 1. Bekken en Wervelkolom: Oprichting van de voorhand (Rearing / Upward pitch = -rz)
+            this._applyAnatomicalRot('pelvis', -0.50 * mb, 0, 0);
+            this._applyAnatomicalRot('spine1', -0.10 * mb, 0, 0);
+            this._applyAnatomicalRot('spine2', -0.06 * mb, 0, 0);
+            this._applyAnatomicalRot('spine3', -0.03 * mb, 0, 0);
 
-            // 2. Achterpoten: Grondcontact en dragende steunfunctie
-            this._applyLocalRot('upperLegHL', 0.46 * mb, 0,  0.05 * mb);
-            this._applyLocalRot('upperLegHR', 0.46 * mb, 0, -0.05 * mb);
-            this._applyLocalRot('lowerLegHL', -0.14 * mb, 0, 0);
-            this._applyLocalRot('lowerLegHR', -0.14 * mb, 0, 0);
-            this._applyLocalRot('pasternHL',   0.08 * mb, 0, 0);
-            this._applyLocalRot('pasternHR',   0.08 * mb, 0, 0);
+            // 2. Achterpoten: Grondcontact en dragende steunfunctie (compenseren pelvis -0.50)
+            this._applyAnatomicalRot('upperLegHL', -0.42 * mb,  0.05 * mb, 0);
+            this._applyAnatomicalRot('upperLegHR', -0.42 * mb, -0.05 * mb, 0);
+            this._applyAnatomicalRot('lowerLegHL',  0.10 * mb, 0, 0);
+            this._applyAnatomicalRot('lowerLegHR',  0.10 * mb, 0, 0);
+            this._applyAnatomicalRot('pasternHL',  -0.08 * mb, 0, 0);
+            this._applyAnatomicalRot('pasternHR',  -0.08 * mb, 0, 0);
 
-            // 3. Voorpoten: Klemhouding / Omhelzing (Clasping posture)
-            this._applyLocalRot('collarFL',   0.40 * mb, 0, -0.18 * mb);
-            this._applyLocalRot('collarFR',   0.40 * mb, 0,  0.18 * mb);
-            this._applyLocalRot('upperLegFL', -0.22 * mb, 0,  0.14 * mb);
-            this._applyLocalRot('upperLegFR', -0.22 * mb, 0, -0.14 * mb);
-            this._applyLocalRot('lowerLegFL', 0, 0, 0.48 * mb);
-            this._applyLocalRot('lowerLegFR', 0, 0, 0.48 * mb);
-            this._applyLocalRot('pasternFL',  0, 0, 0.22 * mb);
-            this._applyLocalRot('pasternFR',  0, 0, 0.22 * mb);
+            // 3. Voorpoten: Klemhouding / Omhelzing (Clasping posture om partnerflank)
+            this._applyAnatomicalRot('collarFL',    0.22 * mb,  0.08 * mb, 0);
+            this._applyAnatomicalRot('collarFR',    0.22 * mb, -0.08 * mb, 0);
+            this._applyAnatomicalRot('upperLegFL',  0.25 * mb,  0.05 * mb, 0);
+            this._applyAnatomicalRot('upperLegFR',  0.25 * mb, -0.05 * mb, 0);
+            this._applyAnatomicalRot('lowerLegFL', -0.55 * mb, 0, 0);
+            this._applyAnatomicalRot('lowerLegFR', -0.55 * mb, 0, 0);
+            this._applyAnatomicalRot('pasternFL',  -0.25 * mb, 0, 0);
+            this._applyAnatomicalRot('pasternFR',  -0.25 * mb, 0, 0);
 
             // 4. Hals en Kop: Voorwaarts gericht over de schoft van de partner
-            this._applyLocalRot('neck1', 0.26 * mb, 0, 0);
-            this._applyLocalRot('head',  0.18 * mb, 0, 0);
+            this._applyAnatomicalRot('neck1', 0.26 * mb, 0, 0);
+            this._applyAnatomicalRot('head',  0.18 * mb, 0, 0);
 
-            // 5. Staart: Opgewonden staartheffing
-            this._applyLocalRot('tail0', 0.38 * mb, 0, 0);
-            this._applyLocalRot('tail1', 0.22 * mb, 0, 0);
+            // 5. Staart: Opgewonden staartheffing (+rz)
+            this._applyAnatomicalRot('tail0', 0.38 * mb, 0, 0);
+            this._applyAnatomicalRot('tail1', 0.22 * mb, 0, 0);
 
             // 6. Ritmische dek-stoot / copulatoire puls (~1.3 Hz)
             if (mb > 0.4) {
                 const thrust = Math.sin(t * 8.0) * 0.04 * mb;
-                this._applyLocalRot('pelvis', thrust, 0, 0);
+                this._applyAnatomicalRot('pelvis', thrust, 0, 0);
             }
         }
 
         // ── G. Flehmen Reukrespons ──────────────────────────────────────────
-        if (this._flehmenBlend === undefined) this._flehmenBlend = 0.0;
-        const targetFlehmen = this.state.flehmen ? 1.0 : 0.0;
-        this._flehmenBlend = THREE.MathUtils.damp(this._flehmenBlend, targetFlehmen, 4.0, dt);
         const fb = this._flehmenBlend;
         if (fb > 0.001) {
-            this._applyLocalRot('neck1', -0.28 * fb, 0, 0);
-            this._applyLocalRot('head',  -0.35 * fb, 0, 0);
-            this._applyLocalRot('jaw',    0.22 * fb, 0, 0); // Bovenlip opgetrokken
+            this._applyAnatomicalRot('neck1', -0.28 * fb, 0, 0);
+            this._applyAnatomicalRot('head',  -0.35 * fb, 0, 0);
+            this._applyAnatomicalRot('jaw',    0.22 * fb, 0, 0); // Bovenlip opgetrokken
         }
 
         // ── Sociale Kudde-Interacties (research Broom & Fraser 2015 / Bouissou 2001) ──
         if (this.state.allogroomingActive) {
-            // Likker: hals schuin gericht naar partner, mond open, ritmische tonglikbewegingen
-            this._applyLocalRot('neck1', 0.18, 0.32, 0);
-            this._applyLocalRot('head',  0.15, 0.28, 0);
-            this._applyLocalRot('jaw',   0.20, 0, 0);
+            // Likker: hals schuin naar links (-ry) richting partner, mond open, ritmische tonglikbewegingen
+            this._applyAnatomicalRot('neck1', 0.14, -0.38, 0);
+            this._applyAnatomicalRot('head',  0.12, -0.32, 0);
+            this._applyAnatomicalRot('jaw',   0.20, 0, 0);
             const lick = Math.sin(t * 7.5);
             if (lick > 0) {
-                this._applyLocalRot('tongue1', 0.35 * lick, 0, 0);
-                this._applyLocalRot('tongue2', 0.45 * lick, 0, 0);
-                this._applyLocalRot('tongue3', 0.35 * lick, 0, 0);
+                this._applyAnatomicalRot('tongue1', 0.14 * lick, 0, 0);
+                this._applyAnatomicalRot('tongue2', 0.20 * lick, 0, 0);
+                this._applyAnatomicalRot('tongue3', 0.14 * lick, 0, 0);
             }
         }
         if (this.state.allogroomingReceiver) {
             // Ontvanger: hals horizontaal gestrekt, oren ontspannen (hartslagverlagend kalmeringsgedrag)
-            this._applyLocalRot('neck1', -0.16, -0.12, 0);
-            this._applyLocalRot('head',  -0.12, -0.08, 0);
-            this._applyLocalRot('earL',   0, 0, -0.40);
-            this._applyLocalRot('earR',   0, 0,  0.40);
+            this._applyAnatomicalRot('neck1', -0.16, -0.12, 0);
+            this._applyAnatomicalRot('head',  -0.12, -0.08, 0);
+            this._applyAnatomicalRot('earL',  -0.15, -0.35, 0);
+            this._applyAnatomicalRot('earR',  -0.15, -0.35, 0);
         }
         if (this.state.headAversion) {
             // Onderdanige koe wendt kop 30° zijwaarts af van dominante koe (Bouissou et al. 2001)
-            this._applyLocalRot('neck1', 0.12, -0.52, 0);
-            this._applyLocalRot('head', -0.05, -0.38, 0);
-            this._applyLocalRot('earL',  0, 0, -0.35);
-            this._applyLocalRot('earR',  0, 0,  0.35);
+            this._applyAnatomicalRot('neck1',  0.12, -0.52, 0);
+            this._applyAnatomicalRot('head',  -0.05, -0.38, 0);
+            this._applyAnatomicalRot('earL',  -0.35, -0.20, 0);
+            this._applyAnatomicalRot('earR',  -0.35, -0.20, 0);
         }
         if (this.state.socialSniffing) {
-            // Neus-aan-neus begroeting & feromoneninspectie
-            this._applyLocalRot('neck1', -0.22, 0, 0);
-            this._applyLocalRot('head',   0.24, 0, 0);
+            // Neus-aan-neus begroeting & feromoneninspectie: snuit naar voren gestrekt (+Z)
+            this._applyAnatomicalRot('neck1',  0.08, 0, 0);
+            this._applyAnatomicalRot('neck2',  0.04, 0, 0);
+            this._applyAnatomicalRot('head',  -0.14, 0, 0);
         }
 
         // ── H. Tochtigheid (Sta-Tocht & Lordose) ───────────────────────────────
@@ -1700,105 +1925,139 @@ export class CowBehavior {
         this._estrusBlend = THREE.MathUtils.damp(this._estrusBlend, targetEstrus, 4.0, dt);
         const eb = this._estrusBlend;
         if (eb > 0.001) {
-            // Lordose: lendenrug hol getrokken om dekking toe te staan
-            this._applyLocalRot('spine1', -0.07 * eb, 0, 0);
-            this._applyLocalRot('spine2', -0.04 * eb, 0, 0);
-            // Staartbasis opgetild en lateraal afgewend (vulva-presentatie)
-            this._applyLocalRot('tail0',   0.24 * eb, 0.16 * eb, 0);
-            this._applyLocalRot('tail1',   0.12 * eb, 0.10 * eb, 0);
+            // Lordose: lendenrug hol getrokken om dekking toe te staan (met bekken- & borstcompensatie)
+            this._applyAnatomicalRot('pelvis',  0.05 * eb, 0, 0);
+            this._applyAnatomicalRot('spine1', -0.07 * eb, 0, 0);
+            this._applyAnatomicalRot('spine2', -0.04 * eb, 0, 0);
+            this._applyAnatomicalRot('chest',   0.06 * eb, 0, 0);
+            // Staartbasis opgetild (+rz) en lateraal afgewend (+ry) (vulva-presentatie)
+            this._applyAnatomicalRot('tail0',   0.24 * eb, 0.16 * eb, 0);
+            this._applyAnatomicalRot('tail1',   0.12 * eb, 0.10 * eb, 0);
 
-            // Sta-tocht reflex (bij stilstaan): achterpoten breed en onwrikbaar geplant
+            // Sta-tocht reflex (bij stilstaan): achterpoten breed (±ry abductie) en alert
             if (this.state.gait === 'idle' || this.state.gait === 'idleRest') {
-                this._applyLocalRot('upperLegHL', 0, 0,  0.06 * eb);
-                this._applyLocalRot('upperLegHR', 0, 0, -0.06 * eb);
-                this._applyLocalRot('head', -0.08 * eb, 0, 0);
+                this._applyAnatomicalRot('upperLegHL', 0,  0.06 * eb, 0);
+                this._applyAnatomicalRot('upperLegHR', 0, -0.06 * eb, 0);
+                this._applyAnatomicalRot('head', -0.08 * eb, 0, 0);
             }
         }
 
         // ── I. Pijngezicht & Buikpijn / Zaagbokshouding ──────────────────────
         if (this.state.bovinePainFace) {
-            // Oren achterwaarts gericht, ogen geknepen
-            this._applyLocalRot('earL', 0, 0, -0.60);
-            this._applyLocalRot('earR', 0, 0,  0.60);
-            this._applyLocalRot('eyelidL', 0.40, 0, 0);
-            this._applyLocalRot('eyelidR', 0.40, 0, 0);
+            // Oren achterwaarts & omlaag gericht ("lamb ears", Gleerup 2015), ogen geknepen (+rz)
+            this._applyAnatomicalRot('earL', -0.55, -0.35, 0);
+            this._applyAnatomicalRot('earR', -0.55, -0.35, 0);
+            this._applyAnatomicalRot('eyelidL', 0.45, 0, 0);
+            this._applyAnatomicalRot('eyelidR', 0.45, 0, 0);
         }
         if (this.state.sawhorseStance) {
-            // Zaagbokshouding: voorpoten naar voren, achterpoten ver naar achteren
-            this._applyLocalRot('upperLegFL', -0.20, 0, 0);
-            this._applyLocalRot('upperLegFR', -0.20, 0, 0);
-            this._applyLocalRot('upperLegHL',  0.22, 0, 0);
-            this._applyLocalRot('upperLegHR',  0.22, 0, 0);
-            this._applyLocalRot('spine1', 0.12, 0, 0); // Kyfose
+            // Zaagbokshouding: voorpoten naar voren (+rz), achterpoten naar achteren (-rz), lendenkyfose
+            this._applyAnatomicalRot('upperLegFL',  0.20, 0, 0);
+            this._applyAnatomicalRot('upperLegFR',  0.20, 0, 0);
+            this._applyAnatomicalRot('upperLegHL', -0.22, 0, 0);
+            this._applyAnatomicalRot('upperLegHR', -0.22, 0, 0);
+            this._applyAnatomicalRot('pelvis',     -0.08, 0, 0);
+            this._applyAnatomicalRot('spine1',      0.04, 0, 0);
+            this._applyAnatomicalRot('spine2',      0.08, 0, 0);
+            this._applyAnatomicalRot('spine3',      0.04, 0, 0);
+            this._applyAnatomicalRot('chest',      -0.08, 0, 0);
         }
         if (this.state.lethargic) {
-            // Ziek / lusteloos: hangende kop en oren
-            this._applyLocalRot('neck1', 0.42, 0, 0);
-            this._applyLocalRot('head',  0.15, 0, 0);
-            this._applyLocalRot('earL',  0, 0, 0.50);
-            this._applyLocalRot('earR',  0, 0, -0.50);
+            // Ziek / lusteloos: hangende kop (+rz) en hangende oren (-upDown)
+            this._applyAnatomicalRot('neck1', 0.42, 0, 0);
+            this._applyAnatomicalRot('head',  0.15, 0, 0);
+            this._applyAnatomicalRot('earL', -0.15, -0.55, 0);
+            this._applyAnatomicalRot('earR', -0.15, -0.55, 0);
         }
 
         // ── J. Loeien ───────────────────────────────────────────────────────
-        if (this._bellowBlend === undefined) this._bellowBlend = 0.0;
-        const targetBellow = this.state.bellowing ? 1.0 : 0.0;
-        this._bellowBlend = THREE.MathUtils.damp(this._bellowBlend, targetBellow, 4.0, dt);
         const bb = this._bellowBlend;
         if (bb > 0.001) {
             const yellPulse = Math.sin(t * 8.0);
-            this._applyLocalRot('neck1', -0.32 * bb, 0, 0);
-            this._applyLocalRot('head',  -0.25 * bb, 0, 0);
-            this._applyLocalRot('jaw',   (0.40 + yellPulse * 0.08) * bb, 0, 0);
-            this._applyLocalRot('tail0',  0.22 * bb, 0, 0);
+            this._applyAnatomicalRot('neck1', -0.32 * bb, 0, 0);
+            this._applyAnatomicalRot('head',  -0.25 * bb, 0, 0);
+            this._applyAnatomicalRot('jaw',   (0.40 + yellPulse * 0.08) * bb, 0, 0);
+            this._applyAnatomicalRot('tail0',  0.22 * bb, 0, 0);
         }
 
         // ── K. Mesten & Plassen ─────────────────────────────────────────────
         if (this.state.defecation) {
-            this._applyLocalRot('spine1', 0.12, 0, 0);
-            this._applyLocalRot('tail0',  0.80, 0, 0);
-            this._applyLocalRot('tail1',  0.55, 0, 0);
+            this._applyAnatomicalRot('pelvis', -0.10, 0, 0);
+            this._applyAnatomicalRot('spine1',  0.06, 0, 0);
+            this._applyAnatomicalRot('spine2',  0.08, 0, 0);
+            this._applyAnatomicalRot('chest',  -0.04, 0, 0);
+            this._applyAnatomicalRot('tail0',   0.80, 0, 0);
+            this._applyAnatomicalRot('tail1',   0.55, 0, 0);
         }
         if (this.state.urination) {
-            this._applyLocalRot('spine1', 0.14, 0, 0);
-            this._applyLocalRot('tail0',  0.65, 0, 0);
-            // Achterpoten gespreid
-            this._applyLocalRot('upperLegHL', 0.12, 0, -0.15);
-            this._applyLocalRot('upperLegHR', 0.12, 0,  0.15);
+            this._applyAnatomicalRot('pelvis', -0.12, 0, 0);
+            this._applyAnatomicalRot('spine1',  0.06, 0, 0);
+            this._applyAnatomicalRot('spine2',  0.09, 0, 0);
+            this._applyAnatomicalRot('chest',  -0.03, 0, 0);
+            this._applyAnatomicalRot('tail0',   0.65, 0, 0);
+            // Achterpoten gespreid op ±ry (abductie) en iets naar achteren (-rz)
+            this._applyAnatomicalRot('upperLegHL', -0.08,  0.18, 0);
+            this._applyAnatomicalRot('upperLegHR', -0.08, -0.18, 0);
         }
 
         // ── L. Kopschudden ──────────────────────────────────────────────────
         if (this.state.headShake) {
             const shake = Math.sin(t * 26) * 0.22;
-            this._applyLocalRot('head', 0, shake, 0);
-            this._applyLocalRot('earL', 0, 0,  shake * 2.8);
-            this._applyLocalRot('earR', 0, 0, -shake * 2.8);
+            const earFlap = Math.cos(t * 52) * 0.24;
+            this._applyAnatomicalRot('head', 0, shake, 0);
+            this._applyAnatomicalRot('earL', -shake * 1.5, earFlap, 0);
+            this._applyAnatomicalRot('earR',  shake * 1.5, earFlap, 0);
         }
 
         // ── M. Oren Flikkeren ───────────────────────────────────────────────
         if (this.state.earFlickL && !this.state.headShake) {
-            this._applyLocalRot('earL', 0, 0, this.springs.earL.currentValue * 0.7);
+            const fL = this.springs.earL.currentValue;
+            this._applyAnatomicalRot('earL', fL * 0.55, fL * 0.45, 0);
         }
         if (this.state.earFlickR && !this.state.headShake) {
-            this._applyLocalRot('earR', 0, 0, -this.springs.earR.currentValue * 0.7);
+            const fR = this.springs.earR.currentValue;
+            this._applyAnatomicalRot('earR', fR * 0.55, fR * 0.45, 0);
         }
 
-        // Spontane timers
+        // Spontane timers (deterministische dt-aftellers i.p.v. setTimeout)
+        if (this._autoEarLFlickTimer > 0) {
+            this._autoEarLFlickTimer -= dt;
+            if (this._autoEarLFlickTimer <= 0) {
+                this._autoEarLFlickTimer = 0;
+                this.state.earFlickL = false;
+            }
+        }
+        if (this._autoEarRFlickTimer > 0) {
+            this._autoEarRFlickTimer -= dt;
+            if (this._autoEarRFlickTimer <= 0) {
+                this._autoEarRFlickTimer = 0;
+                this.state.earFlickR = false;
+            }
+        }
+        if (this._autoStampTimer > 0) {
+            this._autoStampTimer -= dt;
+            if (this._autoStampTimer <= 0) {
+                this._autoStampTimer = 0;
+                this.state.footStamping = false;
+            }
+        }
+
         this._auto.earL -= dt;
         if (this._auto.earL <= 0) {
             this.state.earFlickL = true;
-            setTimeout(() => { this.state.earFlickL = false; }, 320);
+            this._autoEarLFlickTimer = 0.32;
             this._auto.earL = 3.5 + Math.random() * 6.5;
         }
         this._auto.earR -= dt;
         if (this._auto.earR <= 0) {
             this.state.earFlickR = true;
-            setTimeout(() => { this.state.earFlickR = false; }, 320);
+            this._autoEarRFlickTimer = 0.32;
             this._auto.earR = 4.5 + Math.random() * 7.5;
         }
         this._auto.stamp -= dt;
         if (this._auto.stamp <= 0) {
             this.state.footStamping = true;
-            setTimeout(() => { this.state.footStamping = false; }, 800);
+            this._autoStampTimer = 0.80;
             this._auto.stamp = 12.0 + Math.random() * 20.0;
         }
     }
@@ -1847,8 +2106,8 @@ export class CowBehavior {
             }
             // Kruisligging (88 overbouwd/oplopend .. 100 ideaal .. 112 steil/dakvormig)
             if (bt.rumpAngle) {
-                const rumpTilt = (bt.rumpAngle - 100) * 0.022;
-                this._applyLocalRot('pelvis', rumpTilt, 0, 0);
+                const rumpTilt = (bt.rumpAngle - 100) * 0.014;
+                this._applyAnatomicalRot('pelvis', -rumpTilt, 0, 0);
             }
             // Kruisbreedte (88 smal .. 112 breed tussen zitbeenderen)
             if (bt.rumpWidth) {
@@ -1869,37 +2128,48 @@ export class CowBehavior {
                                  this.state.gait === 'lieDown');
 
             if (!isRecumbent) {
-                // Stand achterbenen achter (88 koehakkig/naar binnen .. 100 parallel .. 112 wijd)
+                // Stand achterbenen achter (88 koehakkig/hakken naar binnen .. 100 parallel .. 112 wijd)
                 if (bt.rearLegRear) {
-                    const hockSpread = (bt.rearLegRear - 100) * 0.020;
-                    this._applyLocalRot('lowerLegHL', 0, 0, -hockSpread);
-                    this._applyLocalRot('lowerLegHR', 0, 0, hockSpread);
+                    const hockDev = (bt.rearLegRear - 100) * 0.008;
+                    if (hockDev < 0) {
+                        // Koehakkig: hakken naar binnen, onderbenen iets naar buiten
+                        this._applyAnatomicalRot('upperLegHL', 0,  hockDev, 0);
+                        this._applyAnatomicalRot('upperLegHR', 0, -hockDev, 0);
+                        this._applyAnatomicalRot('lowerLegHL', 0, -hockDev * 1.1, 0);
+                        this._applyAnatomicalRot('lowerLegHR', 0,  hockDev * 1.1, 0);
+                    } else {
+                        // Wijd/parallel: poten wijder zonder scharen
+                        this._applyAnatomicalRot('upperLegHL', 0,  hockDev * 0.7, 0);
+                        this._applyAnatomicalRot('upperLegHR', 0, -hockDev * 0.7, 0);
+                        this._applyAnatomicalRot('lowerLegHL', 0,  hockDev * 0.4, 0);
+                        this._applyAnatomicalRot('lowerLegHR', 0, -hockDev * 0.4, 0);
+                    }
                 }
                 // Stand achterbenen zij (88 steil .. 100 normaal .. 112 sabelbenig/krom)
                 if (bt.rearLegSide) {
                     const hockTilt = (bt.rearLegSide - 100) * 0.025;
-                    this._applyLocalRot('lowerLegHL', hockTilt, 0, 0);
-                    this._applyLocalRot('lowerLegHR', hockTilt, 0, 0);
+                    this._applyAnatomicalRot('lowerLegHL', hockTilt, 0, 0);
+                    this._applyAnatomicalRot('lowerLegHR', hockTilt, 0, 0);
                     // Kinematische ketencompensatie (WHFF & Sprecher validatie):
                     // koot en bovenbeen compenseren zodat zool horizontaal en op de grond blijft (P_hoof,y == 0)
-                    this._applyLocalRot('pasternHL', -hockTilt * 0.65, 0, 0);
-                    this._applyLocalRot('pasternHR', -hockTilt * 0.65, 0, 0);
-                    this._applyLocalRot('upperLegHL', -hockTilt * 0.35, 0, 0);
-                    this._applyLocalRot('upperLegHR', -hockTilt * 0.35, 0, 0);
+                    this._applyAnatomicalRot('pasternHL',  -hockTilt * 0.65, 0, 0);
+                    this._applyAnatomicalRot('pasternHR',  -hockTilt * 0.65, 0, 0);
+                    this._applyAnatomicalRot('upperLegHL', -hockTilt * 0.35, 0, 0);
+                    this._applyAnatomicalRot('upperLegHR', -hockTilt * 0.35, 0, 0);
                 }
                 // Klauwhoek (88 plat/lage verzenen .. 100 normaal .. 112 steil)
                 if (bt.clawAngle) {
                     const clawTilt = (bt.clawAngle - 100) * 0.025;
-                    this._applyLocalRot('pasternHL', clawTilt, 0, 0);
-                    this._applyLocalRot('pasternHR', clawTilt, 0, 0);
-                    this._applyLocalRot('pasternFL', clawTilt, 0, 0);
-                    this._applyLocalRot('pasternFR', clawTilt, 0, 0);
+                    this._applyAnatomicalRot('pasternHL', clawTilt, 0, 0);
+                    this._applyAnatomicalRot('pasternHR', clawTilt, 0, 0);
+                    this._applyAnatomicalRot('pasternFL', clawTilt, 0, 0);
+                    this._applyAnatomicalRot('pasternFR', clawTilt, 0, 0);
                 }
                 // Voorbeenstand (88 frans/naar buiten .. 100 recht .. 112 recht/parallel)
                 if (bt.frontLegStance) {
                     const frontLegYaw = (bt.frontLegStance - 100) * 0.015;
-                    this._applyLocalRot('hoofFL', 0, frontLegYaw, 0);
-                    this._applyLocalRot('hoofFR', 0, -frontLegYaw, 0);
+                    this._applyAnatomicalRot('hoofFL', 0, -frontLegYaw, 0);
+                    this._applyAnatomicalRot('hoofFR', 0,  frontLegYaw, 0);
                 }
             }
         }
@@ -1920,18 +2190,18 @@ export class CowBehavior {
 
             const frontClearance = fatBCS * 0.12 + modCW * 0.08 + modBD * 0.04 + fetalVolume * 0.04;
             if (frontClearance > 0.001) {
-                this._applyLocalRot('upperLegFL', 0, frontClearance, 0);
-                this._applyLocalRot('upperLegFR', 0, -frontClearance, 0);
+                this._applyAnatomicalRot('upperLegFL', 0,  frontClearance, 0);
+                this._applyAnatomicalRot('upperLegFR', 0, -frontClearance, 0);
             }
 
             const hindClearance = 0.012 + fatBCS * 0.08 + modRW * 0.06 + fetalVolume * 0.08;
             if (hindClearance > 0.001) {
-                this._applyLocalRot('upperLegHL', 0, hindClearance, 0);
-                this._applyLocalRot('upperLegHR', 0, -hindClearance, 0);
-                this._applyLocalRot('lowerLegHL', 0, -hindClearance * 0.60, 0);
-                this._applyLocalRot('lowerLegHR', 0, hindClearance * 0.60, 0);
-                this._applyLocalRot('pasternHL',  0, -hindClearance * 0.40, 0);
-                this._applyLocalRot('pasternHR',  0, hindClearance * 0.40, 0);
+                this._applyAnatomicalRot('upperLegHL', 0,  hindClearance, 0);
+                this._applyAnatomicalRot('upperLegHR', 0, -hindClearance, 0);
+                this._applyAnatomicalRot('lowerLegHL', 0, -hindClearance * 0.60, 0);
+                this._applyAnatomicalRot('lowerLegHR', 0,  hindClearance * 0.60, 0);
+                this._applyAnatomicalRot('pasternHL',  0, -hindClearance * 0.40, 0);
+                this._applyAnatomicalRot('pasternHR',  0,  hindClearance * 0.40, 0);
             }
         }
 
@@ -1947,9 +2217,9 @@ export class CowBehavior {
         // Klinisch afkalfkenmerk: wegzakken van de sacrosciatische banden naast de staartinplant
         if (gestDays >= 266 && this.bones.pelvis) {
             const relaxin = (gestDays - 266) / 16.0;
-            this._applyLocalRot('pelvis', relaxin * 0.05, 0, 0);
+            this._applyAnatomicalRot('pelvis', relaxin * 0.05, 0, 0);
             if (this.bones.tail0) {
-                this._applyLocalRot('tail0', relaxin * 0.08, 0, 0);
+                this._applyAnatomicalRot('tail0', -relaxin * 0.08, 0, 0);
             }
         }
 
@@ -1992,26 +2262,32 @@ export class CowBehavior {
             const preCalvingUdderBoost = (gestDays >= 240) ? ((gestDays - 240) / 40.0) * 0.50 : 0;
             const effectiveUdderFill = Math.min(1.0, this.state.udderFill + preCalvingUdderBoost);
 
+            // In RigUdder1 is local X = verticaal (diepte/hoogte), local Y = voor/achter, local Z = breedte
             this.bones.udder1.scale.set(
-                udderScaleXZ * (1.0 + effectiveUdderFill * 0.35),
-                udderScaleY * (0.75 + effectiveUdderFill * 0.65),
-                udderScaleXZ * (1.0 + effectiveUdderFill * 0.40)
+                Math.max(0.35, udderScaleY * (0.75 + effectiveUdderFill * 0.65)),
+                udderScaleXZ * (1.0 + effectiveUdderFill * 0.40),
+                udderScaleXZ * (1.0 + effectiveUdderFill * 0.35)
             );
-            this.bones.udder1.position.y = -0.15 + udderOffsetY - preCalvingUdderBoost * 0.035;
+            // In RigPelvis lokale ruimte is +X omhoog (1 unit = 1 cm)
+            if (this.bones.udder1._basePos) {
+                this.bones.udder1.position.x = this.bones.udder1._basePos.x + (udderOffsetY - preCalvingUdderBoost * 0.035) * 100;
+                this.bones.udder1.position.y = this.bones.udder1._basePos.y;
+            }
         }
 
         // ── 4. Waggelpas bij hoogdrachtige koeien ─────────────────────────────
         // Door de zware buik en het volle uier worden de achterpoten breder neergezet (abductie)
         if (gestDays >= 180 && (this.state.gait === 'walk' || this.state.gait === 'trot')) {
             const waddle = Math.sin(this.walkCyclePhase * Math.PI * 2) * (fetalVolume * 0.05);
-            this._applyLocalRot('upperLegHL', 0, -fetalVolume * 0.04, -waddle - fetalVolume * 0.045);
-            this._applyLocalRot('upperLegHR', 0,  fetalVolume * 0.04,  waddle + fetalVolume * 0.045);
-            this._applyLocalRot('pelvis', 0, 0, waddle * 0.4);
+            this._applyAnatomicalRot('upperLegHL', 0,  fetalVolume * 0.045, 0);
+            this._applyAnatomicalRot('upperLegHR', 0, -fetalVolume * 0.045, 0);
+            this._applyAnatomicalRot('pelvis', 0, 0, waddle * 0.4);
         }
     }
 
     _applyBreathing(dt) {
-        const bpm    = this.state.breathingRate;
+        const pant   = this.state.heatStress ? Math.max(1, this.state.pantingScore || 3) : 0;
+        const bpm    = this.state.heatStress ? Math.max(this.state.breathingRate, 50 + pant * 15) : this.state.breathingRate;
         const freq   = (bpm / 60) * Math.PI * 2;
         const breath = Math.sin(this.time * freq) * 0.5 + 0.5;
         const amp    = this.state.heatStress ? 0.08 : 0.028;
@@ -2046,22 +2322,32 @@ export class CowBehavior {
     }
 
     _applyBlinking(dt) {
+        if (this._blinkDurationTimer > 0) {
+            this._blinkDurationTimer -= dt;
+            if (this._blinkDurationTimer <= 0) {
+                this._blinkDurationTimer = 0;
+                this.isBlinking = false;
+            }
+        }
+
         this.blinkTimer -= dt;
         if (this.blinkTimer <= 0) {
             this.isBlinking = true;
+            this._blinkDurationTimer = 0.16;
             this.blinkTimer = 2.5 + Math.random() * 4.0;
-            setTimeout(() => { this.isBlinking = false; }, 160);
         }
 
-        if (this.isBlinking && !this.state.bovinePainFace) {
-            this._applyLocalRot('eyelidL', 0.65, 0, 0);
-            this._applyLocalRot('eyelidR', 0.65, 0, 0);
+        if (this.isBlinking && !this.state.bovinePainFace &&
+            this.state.gait !== 'lyingSleepFlank' && this.state.gait !== 'lyingLateral' &&
+            this.state.gait !== 'lyingSleep' && this.state.gait !== 'downerCow' &&
+            this.state.gait !== 'downer' && this.state.gait !== 'fallen') {
+            this._applyAnatomicalRot('eyelidL', 0.65, 0, 0);
+            this._applyAnatomicalRot('eyelidR', 0.65, 0, 0);
         }
     }
 
     _applyPhysics(dt) {
         if (this.bones.udder1) {
-            this.bones.udder1.scale.setScalar(0.75 + this.state.udderFill * 0.60);
             if (this.state.gait === 'walk' || this.state.gait === 'trot') {
                 const impulseX = Math.sin(this.walkCyclePhase * Math.PI * 4) * this.state.walkSpeed * 0.95;
                 const impulseZ = Math.cos(this.walkCyclePhase * Math.PI * 2) * this.state.walkSpeed * 0.45;
@@ -2070,7 +2356,7 @@ export class CowBehavior {
             }
             const ux = this.springs.udderX.update(dt);
             const uz = this.springs.udderZ.update(dt);
-            this._applyLocalRot('udder1', uz * 0.07, 0, ux * 0.07);
+            this._applyAnatomicalRot('udder1', uz * 0.07, ux * 0.07, 0);
         }
 
         const intensity = (this.state.tailSwishIntensity !== undefined ? this.state.tailSwishIntensity : (this.state.tailSwish ?? 0.25));
@@ -2080,7 +2366,7 @@ export class CowBehavior {
         const tz = this.springs.tailZ.update(dt) || 0;
         ['tail0','tail1','tail2','tail3','tail4','tail5'].forEach((k, i) => {
             const dec = 1.0 + i * 0.35;
-            this._applyLocalRot(k, tz * 0.10 * dec, 0, tx * 0.16 * dec);
+            this._applyAnatomicalRot(k, tz * 0.10 * dec, tx * 0.16 * dec, 0);
         });
 
         this.springs.earL.setTarget(this.state.earFlickL ? Math.sin(this.time * 15) * 0.65 : 0);
@@ -2089,12 +2375,47 @@ export class CowBehavior {
         this.springs.earR.update(dt);
     }
 
+    /**
+     * Routeert anatomische rotaties (pitch, yaw, roll) naar de werkelijke lokale GLB-assen per botcategorie:
+     * - spine/chest/neck/head/jaw/tongue: pitch=rz (+omlaag / kaak open), yaw=ry (+rechts/-links), roll=rx (+rechtskantelen)
+     * - pelvis:                           pitch=rz (+voor omlaag/-voor omhoog), yaw=rx, roll=ry (+linkerheup omhoog)
+     * - tail0..5:                         pitch=rz (+omhoog), yaw=ry (+rechts/-links), roll=rx
+     * - legs (upper/lower/pastern/hoof):  pitch=rz (swing +voor/-achter), yaw=ry (abductie +links/-rechts), roll=rx (axiaal)
+     * - collarFL/FR:                      pitch=rx (-rx op L, +rx op R; swing +voor), yaw=rz (-rz op L, +rz op R; lateraal +links/-rechts), roll=ry (+ry op L, -ry op R; axiaal)
+     * - shoulderFL/FR:                    pitch=rx (+rx op L, -rx op R; kanteling +voor), yaw=ry (+rechts/-links), roll=rz (-rz op L, +rz op R; zijwaartse kanteling)
+     * - eyelidL/R:                        pitch=rz (sluiten=+rz)
+     * - earL/R:                           pitch=rz (voor/achter: gelijk teken), yaw=ry (op/neer: earL +ry / earR -ry)
+     * - udder1/2:                         pitch=rz (voor/achter), yaw=ry (zijwaarts), roll=rx
+     */
+    _applyAnatomicalRot(key, pitch = 0, yaw = 0, roll = 0) {
+        if (!key || !this.bones[key]) return;
+        if (key === 'pelvis') {
+            this._applyLocalRot(key, yaw, roll, pitch);
+        } else if (key === 'earL') {
+            this._applyLocalRot(key, roll, yaw, pitch);
+        } else if (key === 'earR') {
+            this._applyLocalRot(key, -roll, -yaw, pitch);
+        } else if (key === 'collarFL') {
+            this._applyLocalRot(key, -pitch, roll, -yaw);
+        } else if (key === 'collarFR') {
+            this._applyLocalRot(key, pitch, -roll, yaw);
+        } else if (key === 'shoulderFL') {
+            this._applyLocalRot(key, pitch, yaw, -roll);
+        } else if (key === 'shoulderFR') {
+            this._applyLocalRot(key, -pitch, yaw, roll);
+        } else {
+            // spine*, chest, neck*, head, jaw, tongue*, tail*, legs, eyelid*, udder*
+            this._applyLocalRot(key, roll, yaw, pitch);
+        }
+    }
+
     _applyLocalRot(key, rx = 0, ry = 0, rz = 0) {
         const b = this.bones[key];
         if (!b) return;
         if (!Number.isFinite(rx) || !Number.isFinite(ry) || !Number.isFinite(rz)) return;
         if (rx === 0 && ry === 0 && rz === 0) return;
 
+        this._markBoneProcedural(b);
         _tempEuler.set(rx, ry, rz, 'XYZ');
         _tempQuat.setFromEuler(_tempEuler);
         b.quaternion.multiply(_tempQuat);
@@ -2105,43 +2426,74 @@ export class CowBehavior {
     // ═══════════════════════════════════════════════════════════════════════════
 
     _applyGroundContactGuard(dt) {
-        // Liggen, downer en zijligging hebben hun eigen gekalibreerde rusthoogte
-        const isRecumbent = (this.state.gait === 'lyingSternal' || this.state.gait === 'lying' ||
-                             this.state.gait === 'lyingSleepFlank' || this.state.gait === 'downerCow' ||
-                             this.state.gait === 'downer' || this.state.gait === 'fallen' ||
-                             this.state.gait === 'lyingLateral' || this.state.gait === 'lyingSleep' ||
-                             this.state.gait === 'lieDown');
-        if (isRecumbent) return;
+        // Zijligging en neerlig-transitie hebben hun eigen gekalibreerde rusthoogte
+        const gait = this.state.gait;
+        const isSternalGroup = (gait === 'lyingSternal' || gait === 'lying' ||
+                                gait === 'lyingSleepFlank' || gait === 'downerCow' ||
+                                gait === 'downer' || gait === 'fallen');
+        if (gait === 'lyingLateral' || gait === 'lyingSleep' || gait === 'lieDown') return;
 
-        // 1. Biomechanische grondzekering voor de snuit & kop:
-        // Voorkomt dat de snuit of kop onder het maaiveld zakt bij samenvallende halsbuiging (grazen, dreighouding, kreupelheid)
+        // 1. Biomechanische grondzekering voor de snuit & kop (kaakgewricht én werkelijke snuitpunt):
+        // Voorkomt dat de snuit of kin onder het maaiveld zakt bij grazen, drinken, dreighouding, hittestress of flank-slaap
         if (this.bones.jaw) {
-            const jawPos = _tempVecGuard.copy(this.bones.jaw.position);
-            this.bones.jaw.getWorldPosition(jawPos);
-            if (jawPos.y < 0.12) {
-                const pen = 0.12 - jawPos.y;
-                const corr = Math.min(0.50, pen * 2.5);
-                this._applyLocalRot('neck1', -corr * 0.6, 0, 0);
-                this._applyLocalRot('head',  -corr * 0.4, 0, 0);
+            this.bones.jaw.getWorldPosition(_tempVecGuard);
+            let corr = 0;
+            if (_tempVecGuard.y < 0.12) {
+                corr = Math.max(corr, (0.12 - _tempVecGuard.y) * 2.5);
+            }
+            _tempVecGuard.copy(_MUZZLE_TIP_OFFSET);
+            this.bones.jaw.localToWorld(_tempVecGuard);
+            if (_tempVecGuard.y < 0.025) {
+                corr = Math.max(corr, (0.025 - _tempVecGuard.y) * 1.45);
+            }
+            if (this.bones.tongue3) {
+                _tempVecGuard.copy(_TONGUE_TIP_OFFSET);
+                this.bones.tongue3.localToWorld(_tempVecGuard);
+                if (_tempVecGuard.y < 0.025) {
+                    corr = Math.max(corr, (0.025 - _tempVecGuard.y) * 1.45);
+                }
+            }
+            if (corr > 0) {
+                const clampedCorr = Math.min(0.55, corr);
+                this._applyAnatomicalRot('neck1', -clampedCorr * 0.6, 0, 0);
+                this._applyAnatomicalRot('head',  -clampedCorr * 0.4, 0, 0);
             }
         }
 
-        // 2. Biomechanische klauwgrondzekering:
-        // Voorkomt dat klauwen door het vloervlak zakken bij extreme sprongen (gallopPlay)
-        // of ruwe sleutelframes in geïmporteerde clips
+        // Tijdens borstligging of de vroege ligfase van opstaan ('standUp') liggen poten opgevouwen op de vloer;
+        // bewaak dan het enkelgewricht (hoof*) zodat klauwen niet diep onder Y=0 zakken zonder het lichaam op te tillen
+        let useAnkleOnly = isSternalGroup;
+        if (gait === 'standUp' && this.bones.pelvis) {
+            this.bones.pelvis.getWorldPosition(_tempVecGuard);
+            if (_tempVecGuard.y < 0.75) useAnkleOnly = true;
+        }
+        const floorLimit = isSternalGroup ? -0.005 : 0.0;
+
+        // 2. Biomechanische klauwgrondzekering op werkelijke klauwzool (zool, teen, hiel) én enkelgewricht:
+        // Voorkomt dat klauwzolen of sterk gekantelde enkels door het vloervlak zakken
         if (this.bones.root) {
             const hooves = ['hoofFL', 'hoofFR', 'hoofHL', 'hoofHR'];
-            let lowestY = 999;
+            let lowestSoleY = 999;
             for (let i = 0; i < hooves.length; i++) {
-                const h = this.bones[hooves[i]];
+                const hKey = hooves[i];
+                const h = this.bones[hKey];
                 if (h) {
                     h.getWorldPosition(_tempVecGuard);
-                    if (_tempVecGuard.y < lowestY) lowestY = _tempVecGuard.y;
+                    if (_tempVecGuard.y < lowestSoleY) lowestSoleY = _tempVecGuard.y;
+                    const offs = !useAnkleOnly ? HOOF_SOLE_OFFSETS[hKey] : null;
+                    if (offs) {
+                        for (let j = 0; j < offs.length; j++) {
+                            _tempVecGuard.copy(offs[j]);
+                            h.localToWorld(_tempVecGuard);
+                            if (_tempVecGuard.y < lowestSoleY) lowestSoleY = _tempVecGuard.y;
+                        }
+                    }
                 }
             }
-            if (lowestY < 0.0) {
-                // In lokale RigRoot coördinaten is -Z gelijk aan wereld +Y
-                this.bones.root.position.z -= (-lowestY) * 100;
+            if (lowestSoleY < floorLimit) {
+                // RigRoot.position ligt in parent Armature-ruimte waar -Z gelijk is aan wereld +Y (omhoog)
+                const modelScaleY = (this.model && this.model.scale && this.model.scale.y) ? this.model.scale.y : 1.0;
+                this.bones.root.position.z -= (floorLimit - lowestSoleY) * (100 / modelScaleY);
             }
         }
     }

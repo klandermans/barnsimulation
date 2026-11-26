@@ -175,7 +175,7 @@ export class HerdManager {
             skeletonHelper.visible = false;
             this.scene.add(skeletonHelper);
 
-            this.cows.push({
+            const cowEntry = {
                 id: cfg.id,
                 name: cfg.name,
                 breed: cfg.breed,
@@ -189,7 +189,10 @@ export class HerdManager {
                 targetPos: cfg.pos.clone(),
                 baseRotY: cfg.rotY,
                 targetRotY: cfg.rotY,
-            });
+            };
+            cowGroup.userData.cow = cowEntry;
+            behavior.poseOptions.cow = cowEntry;
+            this.cows.push(cowEntry);
         });
 
         // Focus op 1 koe: verberg direct alle andere koeien
