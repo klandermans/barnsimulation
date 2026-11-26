@@ -390,25 +390,31 @@ class SceneController {
             case 'side': // Ganganalyse & rugboog
                 this.controls.enabled = false;
                 this.camera.position.set(-6.5, 1.4, 0);
+                this.controls.target.set(0, 1.1, 0);
                 this.camera.lookAt(0, 1.1, 0);
-                break;
+                return;
             case 'front': // Kopknik & abductie aanzicht
                 this.controls.enabled = false;
                 this.camera.position.set(0, 1.5, 6.5);
+                this.controls.target.set(0, 1.1, 0);
                 this.camera.lookAt(0, 1.1, 0);
-                break;
+                return;
             case 'top': // Wervelkolom & bekkenkanteling (bovenaanzicht)
                 this.controls.enabled = false;
                 this.camera.position.set(0, 7.5, 0.1);
+                this.controls.target.set(0, 0.8, 0);
                 this.camera.lookAt(0, 0.8, 0);
-                break;
+                return;
             case 'head': // Close-up herkauwen, oren, bek & oogleden
                 this.controls.enabled = false;
                 this.camera.position.set(-1.4, 1.35, 1.8);
+                this.controls.target.set(0, 1.2, 1.2);
                 this.camera.lookAt(0, 1.2, 1.2);
-                break;
+                return;
         }
-        this.controls.update();
+        if (this.controls.enabled) {
+            this.controls.update();
+        }
     }
 
     // ── Resize ─────────────────────────────────────────────────────────────

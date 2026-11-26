@@ -621,7 +621,11 @@ export class ControlPanel {
         };
         bindSync('breathRate', 'breathRateVal', Math.round(this.state.breathingRate || 26), ' bpm');
         bindSync('ruminateRate', 'ruminateRateVal', Math.round(this.state.ruminateRate || 60), ' bpm');
-        bindSync('pantingScore', 'pantingScoreVal', 'Score ' + (this.state.pantingScore || 0));
+        const pScore = this.state.pantingScore || 0;
+        const pSlider = document.getElementById('pantingScore');
+        const pVal = document.getElementById('pantingScoreVal');
+        if (pSlider) pSlider.value = pScore;
+        if (pVal) pVal.textContent = 'Score ' + pScore;
 
         // 5. Micro buttons
         document.querySelectorAll('.micro-btn').forEach(btn => {
