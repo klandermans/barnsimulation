@@ -578,19 +578,19 @@ export class CowBehavior {
                     x += signX * fetalVolume * 0.045 * sagWeight;
                 }
 
-                // 10. DRACHT: RECHTERFLANK ASYMMETRIE (Kalf bevindt zich rechts):
-                // Alleen rechterflank (x > 0.08), Z = -0.70 tot -0.15, Y = 0.50 tot 0.90
-                if (x > 0.08 && z > -0.70 && z < -0.15 && y > 0.50 && y < 0.90) {
+                // 10. DRACHT: RECHTERFLANK ASYMMETRIE (Kalf bevindt zich rechts / -X):
+                // Alleen rechterflank (x < -0.08), Z = -0.70 tot -0.15, Y = 0.50 tot 0.90
+                if (x < -0.08 && z > -0.70 && z < -0.15 && y > 0.50 && y < 0.90) {
                     const rWeight = Math.sin(((z - -0.70) / 0.55) * Math.PI) * Math.sin(((y - 0.50) / 0.40) * Math.PI);
-                    x += fetalVolume * 0.095 * rWeight;
+                    x -= fetalVolume * 0.095 * rWeight; // naar rechts (-X) uitzetten
                 }
 
-                // 11. PENSVULLING: LINKERFLANK (Reticulorumen links - Jan Hulsen Zaagmethode):
-                // Alleen linkerflank (x < -0.08), Z = -0.85 tot -0.45, Y = 0.75 tot 1.25
-                if (x < -0.08 && z > -0.85 && z < -0.45 && y > 0.75 && y < 1.25) {
+                // 11. PENSVULLING: LINKERFLANK (Reticulorumen links / +X - Jan Hulsen Zaagmethode):
+                // Alleen linkerflank (x > 0.08), Z = -0.85 tot -0.45, Y = 0.75 tot 1.25
+                if (x > 0.08 && z > -0.85 && z < -0.45 && y > 0.75 && y < 1.25) {
                     const rumenWeight = Math.sin(((z - -0.85) / 0.40) * Math.PI) * Math.sin(((y - 0.75) / 0.50) * Math.PI);
                     const rumenDelta = (rumenFill - 0.5) * 0.125 * rumenWeight;
-                    x -= rumenDelta; // naar links (-X) bij volle pens, naar binnen (+X) bij lege pens / diepe hongergroeve
+                    x += rumenDelta; // naar links (+X) bij volle pens, naar binnen (-X) bij lege pens / diepe hongergroeve
                 }
 
                 // 12. CRV LINEAIRE KENMERKEN SCULPTING (Voorhand, Inhoud, Kruisbreedte, Uier)

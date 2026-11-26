@@ -387,10 +387,10 @@ export class ProceduralSkinGenerator {
         cowEntry.model.scale.set(lengthScale, fatnessScale, heightScale);
 
         // Update ook conformatie & conditiescore in CowBehavior indien aanwezig
-        if (cowEntry.behavior) {
-            cowEntry.behavior.parity = Math.floor(Math.random() * 5); // 0 (vaars) t/m 4
-            cowEntry.behavior.bcs = 2.25 + Math.random() * 1.75;      // 2.25 (mager) t/m 4.0 (vet)
-            cowEntry.behavior.gestationDays = Math.floor(Math.random() * 280); // 0 t/m 9 maanden dracht
+        if (cowEntry.behavior && cowEntry.behavior.state) {
+            cowEntry.behavior.state.parity = Math.floor(Math.random() * 5); // 0 (vaars) t/m 4
+            cowEntry.behavior.state.bcs = 2.25 + Math.random() * 1.75;      // 2.25 (mager) t/m 4.0 (vet)
+            cowEntry.behavior.state.gestationDays = Math.floor(Math.random() * 280); // 0 t/m 9 maanden dracht
             if (cowEntry.behavior.onConformationChanged) {
                 cowEntry.behavior.onConformationChanged();
             }
