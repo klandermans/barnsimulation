@@ -879,6 +879,7 @@ export class CowBehavior {
         }
 
         if (gait === 'standUp') {
+            const wasRecumbent = (prevAction === this.actions['lyingSternal'] || prevAction === this.actions['lying'] || prevAction === this.actions['downerCow']);
             const upAction = this.actions['standUp'];
             if (upAction) {
                 if (prevAction && prevAction !== upAction) prevAction.fadeOut(0.25);
@@ -886,7 +887,8 @@ export class CowBehavior {
                 upAction.setLoop(THREE.LoopOnce, 1);
                 upAction.clampWhenFinished = true;
                 upAction.paused = false;
-                upAction.time = 0;
+                // Als de koe al stond, start de opsta-animatie pas vanaf het laatste kwart (eindstand) in plaats van de bodemdip
+                upAction.time = wasRecumbent ? 0 : upAction.getClip().duration * 0.70;
                 upAction.setEffectiveWeight(1.0);
                 upAction.fadeIn(0.25);
                 upAction.play();
@@ -1230,8 +1232,8 @@ export class CowBehavior {
             // In de bronclip reikte links verder dan rechts; deze subtiele trim
             // harmoniseert beide paslengtes zonder de benen naar binnen te knikken (geen X-benen).
             const cycle = this.walkCyclePhase;
-            const flSwing = Math.sin((cycle - 0.08) * Math.PI * 2);
-            const frSwing = Math.sin((cycle - 0.58) * Math.PI * 2);
+            const flSwing = Math.sin((cycle - GAIT_STRIKE_PHASES.FL) * Math.PI * 2);
+            const frSwing = Math.sin((cycle - GAIT_STRIKE_PHASES.FR) * Math.PI * 2);
             this._applyAnatomicalRot('upperLegFL',  flSwing * 0.18, 0, 0);
             this._applyAnatomicalRot('upperLegFR', -frSwing * 0.18, 0, 0);
 
@@ -1478,7 +1480,7 @@ export class CowBehavior {
         const cycle = this.walkCyclePhase;
         const isWalking = (this.state.gait === 'walk' || this.state.gait === 'trot');
 
-        // Scapula Synsarcosis
+        // 1. Scapula Synsarcosis (dorsale glijbeweging over de ribbenwand)
         if (this.state.enableSynsarcosis && isWalking) {
             const flStance = Math.sin((cycle - GAIT_STRIKE_PHASES.FL + 1.0) % 1.0 * Math.PI * 2);
             const frStance = Math.sin((cycle - GAIT_STRIKE_PHASES.FR + 1.0) % 1.0 * Math.PI * 2);
@@ -1493,6 +1495,54 @@ export class CowBehavior {
                 c.position.y = c._basePos.y * (c.scale ? c.scale.y : 1) - Math.max(0, frStance) * 4.0;
                 this._applyAnatomicalRot('shoulderFR', frStance * 0.05, 0, 0);
             }
+        }
+
+        // 2. Reciproque Apparaat van de Achterhand (Reciprocal Apparatus / Apparatus Reciprocus)
+        // Knie (stifle) en spronggewricht (hock/tarsus) buigen en strekken anatomisch gekoppeld
+        if (this.state.enableReciprocal && isWalking) {
+            const hlCycle = (cycle - GAIT_STRIKE_PHASES.HL + 1.0) % 1.0;
+            const hrCycle = (cycle - GAIT_STRIKE_PHASES.HR + 1.0) % 1.0;
+            // Flexie tijdens zwaaifase (swing), extensie tijdens standfase (stance)
+            const hlFlex = Math.sin(hlCycle * Math.PI * 2);
+            const hrFlex = Math.sin(hrCycle * Math.PI * 2);
+
+            if (hlFlex > 0) {
+                // Synchrone flexie van knie en hak
+                this._applyAnatomicalRot('lowerLegHL', hlFlex * 0.04, 0, 0);
+                this._applyAnatomicalRot('pasternHL', -hlFlex * 0.04, 0, 0);
+            }
+            if (hrFlex > 0) {
+                this._applyAnatomicalRot('lowerLegHR', hrFlex * 0.04, 0, 0);
+                this._applyAnatomicalRot('pasternHR', -hrFlex * 0.04, 0, 0);
+            }
+        }
+
+        // 3. Kogelgewricht Doorvering (Fetlock Spring Dynamics)
+        // Elastische doorvering van het koot-/kogelgewricht bij grondimpact (Mulling et al.)
+        if (this.state.enableFetlockSpring) {
+            ['FL', 'FR', 'HL', 'HR'].forEach(leg => {
+                const spring = this.springs[`fetlock${leg}`];
+                if (!spring) return;
+
+                let targetFlex = 0;
+                if (isWalking) {
+                    const legPhase = GAIT_STRIKE_PHASES[leg];
+                    const stanceT = (cycle - legPhase + 1.0) % 1.0;
+                    // Maximale doorvering halverwege de standfase (0.1 - 0.35)
+                    if (stanceT > 0.05 && stanceT < 0.40) {
+                        const strikePeak = Math.sin(((stanceT - 0.05) / 0.35) * Math.PI);
+                        targetFlex = strikePeak * 0.08;
+                    }
+                } else if (this.state.gait === 'idle' || this.state.gait === 'idleRest') {
+                    // Rustige statische kogelvering
+                    targetFlex = 0.02;
+                }
+
+                spring.setTarget(targetFlex);
+                const currentFlex = spring.update(dt);
+                const pasternKey = (leg === 'FL' ? 'pasternFL' : (leg === 'FR' ? 'pasternFR' : (leg === 'HL' ? 'pasternHL' : 'pasternHR')));
+                this._applyAnatomicalRot(pasternKey, -currentFlex, 0, 0);
+            });
         }
     }
 
@@ -1649,6 +1699,29 @@ export class CowBehavior {
             this._applyAnatomicalRot('head',    bf * 0.12, 0, 0);
             this._applyAnatomicalRot('earL',    bf * 0.15, bf * 0.25, 0);
             this._applyAnatomicalRot('earR',    bf * 0.15, bf * 0.25, 0);
+        }
+
+        // 6. Hondenzit (Dog-sitting / Verlamming n. obturatorius)
+        // Achterpoten blijven plat/geflankeerd op de vloer terwijl voorhand opgericht staat
+        if (this.dogSittingFactor === undefined) this.dogSittingFactor = 0;
+        const targetDogSitting = this.state.dogSitting ? 1.0 : 0.0;
+        this.dogSittingFactor += (targetDogSitting - this.dogSittingFactor) * Math.min(1.0, dt * 3.5);
+
+        if (this.dogSittingFactor > 0.01) {
+            const dsf = this.dogSittingFactor;
+            // Bekken omlaag naar vloer
+            this._applyAnatomicalRot('pelvis', -dsf * 0.45, 0, 0);
+            this._applyAnatomicalRot('spine1',  dsf * 0.20, 0, 0);
+            this._applyAnatomicalRot('spine2',  dsf * 0.15, 0, 0);
+            this._applyAnatomicalRot('chest',  -dsf * 0.10, 0, 0);
+            // Achterpoten wijd uit elkaar gespreid (abductie en flexie)
+            this._applyAnatomicalRot('upperLegHL', dsf * 0.35,  dsf * 0.25, 0);
+            this._applyAnatomicalRot('upperLegHR', dsf * 0.35, -dsf * 0.25, 0);
+            this._applyAnatomicalRot('lowerLegHL', dsf * 0.40, 0, 0);
+            this._applyAnatomicalRot('lowerLegHR', dsf * 0.40, 0, 0);
+            // Voorpoten schrap gezet
+            this._applyAnatomicalRot('upperLegFL', -dsf * 0.10, 0, 0);
+            this._applyAnatomicalRot('upperLegFR', -dsf * 0.10, 0, 0);
         }
     }
 

@@ -15,37 +15,70 @@ het 3D-koemodel op 6 veterinaire biomechanische invarianten:
 
 import sys
 import json
+import time
 import urllib.request
+import subprocess
 import websocket
 
-CDP_PORT = 9222
+CDP_PORT = 9338
 HTTP_PORT = 8765
 
-def get_page_ws_url():
-    try:
-        targets_raw = urllib.request.urlopen(f'http://localhost:{CDP_PORT}/json', timeout=3).read()
-        targets = json.loads(targets_raw)
-        pages = [t for t in targets if t.get('type') == 'page']
-        if not pages:
-            print("❌ Geen actieve browserpagina gevonden op poort", CDP_PORT)
-            sys.exit(1)
-        return pages[0]['webSocketDebuggerUrl']
-    except Exception as e:
-        print(f"❌ Kan geen verbinding maken met Chrome CDP op poort {CDP_PORT}: {e}")
-        sys.exit(1)
+def get_page_ws_url(proc=None):
+    for attempt in range(25):
+        try:
+            targets_raw = urllib.request.urlopen(f'http://127.0.0.1:{CDP_PORT}/json', timeout=2).read()
+            targets = json.loads(targets_raw)
+            pages = [t for t in targets if t.get('type') == 'page']
+            if pages:
+                return pages[0]['webSocketDebuggerUrl']
+        except Exception:
+            pass
+        time.sleep(0.4)
+    print("❌ Kan geen verbinding maken met Chrome CDP op poort", CDP_PORT)
+    if proc:
+        proc.terminate()
+    sys.exit(1)
 
 def run_tests():
     print("=" * 78)
     print("🐄 WUR NLAS — GEAUTOMATISEERDE BIOMECHANISCHE VALIDATIETESTS")
     print("=" * 78)
 
-    ws_url = get_page_ws_url()
+    # Start headless Chrome with WebGL SwiftShader support
+    chrome_cmd = [
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        '--headless=new',
+        f'--remote-debugging-port={CDP_PORT}',
+        '--use-gl=angle',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+        '--no-sandbox',
+        f'http://127.0.0.1:{HTTP_PORT}/index.html'
+    ]
+    proc = subprocess.Popen(chrome_cmd, stderr=subprocess.DEVNULL)
+    time.sleep(1.5)
+
+    ws_url = get_page_ws_url(proc)
     ws = websocket.create_connection(ws_url, suppress_origin=True)
 
-    # Herlaad de browserpagina om de allernieuwste code te laden
-    ws.send(json.dumps({'id': 1, 'method': 'Page.reload', 'params': {}}))
-    import time
-    time.sleep(1.2)
+    # Wacht tot de 3D-koe volledig geladen is
+    print("⏳ Wachten op laden van koe-model en gedragscomponenten...")
+    loaded = False
+    for attempt in range(40):
+        time.sleep(0.5)
+        ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate', 'params': {'expression': '!!(window.app && window.app.behavior && window.app.behavior.bones)', 'returnByValue': True}}))
+        res = json.loads(ws.recv())
+        if res.get('result', {}).get('result', {}).get('value') is True:
+            loaded = True
+            break
+
+    if not loaded:
+        print("❌ Model niet geladen binnen time-out.")
+        ws.close()
+        proc.terminate()
+        sys.exit(1)
+
+    print("✅ Model en animaties geladen! Uitvoeren van validatie-suites...")
 
     # Voer import en validatie uit in browser context
     js_runner = """
@@ -73,14 +106,21 @@ def run_tests():
         }
     }
 
-    ws.send(json.dumps(req))
     raw_res = None
-    while True:
-        msg = json.loads(ws.recv())
-        if msg.get('id') == 100:
-            raw_res = msg.get('result', {}).get('result', {}).get('value')
-            break
-    ws.close()
+    try:
+        ws.send(json.dumps(req))
+        while True:
+            msg = json.loads(ws.recv())
+            if msg.get('id') == 100:
+                raw_res = msg.get('result', {}).get('result', {}).get('value')
+                break
+    finally:
+        try:
+            ws.close()
+        except Exception:
+            pass
+        if proc:
+            proc.terminate()
 
     if not raw_res:
         print("❌ Geen resultaat ontvangen van browser.")
