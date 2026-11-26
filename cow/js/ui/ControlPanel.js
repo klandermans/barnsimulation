@@ -4,6 +4,8 @@
  * en research telemetrie / paper benchmarking aan CowBehavior.
  */
 
+import { getLanguage, setLanguage, t, applyTranslations } from './i18n.js';
+
 export class ControlPanel {
     constructor(containerId, cowBehavior, sceneController) {
         this.container = document.getElementById(containerId);
@@ -11,6 +13,7 @@ export class ControlPanel {
         this.state = cowBehavior.state;
         this.scene = sceneController;
         this._attachEvents();
+        this._initI18n();
         this._syncHoofSlidersUI();
         this._updateLocoScoreLabel();
         this._syncBreedingUI();
@@ -18,6 +21,22 @@ export class ControlPanel {
         this._syncHornUI();
         this._syncCowPassportUI();
         this._initValidationModal();
+    }
+
+    _initI18n() {
+        const langBtn = document.getElementById('lang-toggle-btn');
+        if (langBtn) {
+            langBtn.addEventListener('click', () => {
+                const newLang = getLanguage() === 'nl' ? 'en' : 'nl';
+                setLanguage(newLang);
+                this._updateLocoScoreLabel();
+                this._syncCowPassportUI();
+                if (this.behavior && this.behavior._updateStatusUI) {
+                    this.behavior._updateStatusUI();
+                }
+            });
+        }
+        applyTranslations();
     }
 
     _attachEvents() {

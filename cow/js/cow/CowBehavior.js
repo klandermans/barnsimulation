@@ -2573,7 +2573,17 @@ export class CowBehavior {
 
     _updateStatusUI() {
         if (!this.isSelected) return;
-        const gaitNames = {
+        const isEn = (document.documentElement.lang === 'en');
+        const gaitNames = isEn ? {
+            walk: 'Walk (4-beat)', walkSlow: 'Slow Stride', trot: 'Trot', gallopPlay: 'Spring Pasture Dance',
+            idle: 'Standing Idle', idleRest: 'Resting (3-legged)', grazing: 'Grazing',
+            eatingBunk: 'Feed Bunk Feeding', eating: 'Feeding', drinking: 'Drinking',
+            lieDown: 'Lying Down', standUp: 'Standing Up',
+            lying: 'Sternal Recumbency', lyingSternal: 'Sternal Recumbency', lyingLateral: 'Lateral Recumbency',
+            lyingSleep: 'Lateral Recumbency', lyingSleepFlank: '💤 Head on Flank (REM)',
+            boxHanging: '⚠️ Cubicle Perching', backingUp: 'Backing Up',
+            downerCow: '🚨 Downer Cow (Milk Fever)',
+        } : {
             walk: 'Lopen (4-takt)', walkSlow: 'Loom stappen (Traag)', trot: 'Draven', gallopPlay: 'Koeiendans / Bokken',
             idle: 'Stilstaan', idleRest: 'Ruststand (3-poten)', grazing: 'Grazen',
             eatingBunk: 'Voerhek vreten', eating: 'Vreten', drinking: 'Drinken',
@@ -2589,7 +2599,7 @@ export class CowBehavior {
             const score = this.state.locomotionScore;
             statusEl.textContent = (score > 1.0 && (this.state.gait === 'walk' || this.state.gait === 'trot'))
                 ? `${gaitStr} • Score ${score.toFixed(1)} [${this.state.lameLeg}]`
-                : `Gedrag: ${gaitStr}`;
+                : (isEn ? `Behavior: ${gaitStr}` : `Gedrag: ${gaitStr}`);
         }
 
         const cycleEl = document.getElementById('cycle-indicator');

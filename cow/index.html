@@ -32,20 +32,21 @@
     <!-- Control Panel -->
     <div id="control-panel">
         <div id="panel-header">
-            <span>🐄 Koe Simulator — Gedrag & Exterieur</span>
+            <span data-i18n="panel_header_title">🐄 Koe Simulator — Gedrag & Exterieur</span>
             <div style="display:flex; gap:6px; align-items:center;">
-                <button id="btn-run-validation-header" style="background:#10b981; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px;" title="Start geautomatiseerde biomechanische validatietests">🧪 Validatie</button>
-                <button id="panel-toggle" title="Klap paneel in/uit">◀</button>
+                <button id="lang-toggle-btn" style="background:#3b82f6; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:700; cursor:pointer;" title="Switch language">🇬🇧 EN</button>
+                <button id="btn-run-validation-header" style="background:#10b981; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px;" title="Start geautomatiseerde biomechanische validatietests" data-i18n="btn_validation" data-i18n-title="btn_validation_title">🧪 Validatie</button>
+                <button id="panel-toggle" title="Klap paneel in/uit" data-i18n-title="panel_toggle_title">◀</button>
             </div>
         </div>
 
         <!-- Tab Navigatie Header (5 Tabs: Fenotype, Productie, Gangwerk, Welzijn, Kudde) -->
         <div class="tab-navigation">
-            <button class="tab-nav-btn active" data-tab="tab-fenotype" title="Lineair Exterieur, CRV Standaard (88-112), Hoornstatus & Vachten">🧬 Fenotype</button>
-            <button class="tab-nav-btn" data-tab="tab-productie" title="Melkproductie, Gehalten, NVI, INET, Robot & Speenconditie">🥛 Productie</button>
-            <button class="tab-nav-btn" data-tab="tab-gedrag" title="Gangwerk, Locomotie & 4-Hoeven Kreupelheid">🏃 Gangwerk</button>
-            <button class="tab-nav-btn" data-tab="tab-welzijn" title="Lichaamsconditie (BCS), Dracht, Pens, Mest, Ligcomfort & Koesignalen">❤️ Welzijn & Fysiologie</button>
-            <button class="tab-nav-btn" data-tab="tab-kudde" title="Kudde, Scène, Camera & Telemetrie">🌿 Kudde</button>
+            <button class="tab-nav-btn active" data-tab="tab-fenotype" title="Lineair Exterieur, CRV Standaard (88-112), Hoornstatus & Vachten" data-i18n="tab_fenotype">🧬 Fenotype</button>
+            <button class="tab-nav-btn" data-tab="tab-productie" title="Melkproductie, Gehalten, NVI, INET, Robot & Speenconditie" data-i18n="tab_productie">🥛 Productie</button>
+            <button class="tab-nav-btn" data-tab="tab-gedrag" title="Gangwerk, Locomotie & 4-Hoeven Kreupelheid" data-i18n="tab_gedrag">🏃 Gangwerk</button>
+            <button class="tab-nav-btn" data-tab="tab-welzijn" title="Lichaamsconditie (BCS), Dracht, Pens, Mest, Ligcomfort & Koesignalen" data-i18n="tab_welzijn">❤️ Welzijn & Fysiologie</button>
+            <button class="tab-nav-btn" data-tab="tab-kudde" title="Kudde, Scène, Camera & Telemetrie" data-i18n="tab_kudde">🌿 Kudde</button>
         </div>
 
         <div id="panel-body">
