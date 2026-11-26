@@ -328,12 +328,36 @@ export class PastureEnvironment {
         bladeGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
         bladeGeo.setIndex(indices);
 
-        // Fris, zonovergoten weidegras materiaal met natuurlijk kleurverloop
+        // Fris, zonovergoten weidegras materiaal met natuurlijk kleurverloop en wind-shader
         const grassMat = new THREE.MeshLambertMaterial({
             side: THREE.DoubleSide,
             vertexColors: true,
             color: 0xffffff
         });
+
+        // Vertex shader wind-animatie: buig alleen de toppen van de grashalmen (position.y > 0.02)
+        this.grassWindUniforms = {
+            uTime: { value: 0 }
+        };
+        grassMat.onBeforeCompile = (shader) => {
+            shader.uniforms.uTime = this.grassWindUniforms.uTime;
+            shader.vertexShader = `
+                uniform float uTime;
+            ` + shader.vertexShader;
+            shader.vertexShader = shader.vertexShader.replace(
+                '#include <begin_vertex>',
+                `
+                #include <begin_vertex>
+                // Wind deflectie op bladtop (geëscaleerd met hoogte y^1.5)
+                if (position.y > 0.01) {
+                    float bladeH = clamp(position.y / 0.12, 0.0, 1.0);
+                    float sway = sin(uTime * 2.8 + instanceMatrix[3][0] * 1.5 + instanceMatrix[3][2] * 1.2) * 0.025 * pow(bladeH, 1.5);
+                    transformed.x += sway;
+                    transformed.z += sway * 0.5;
+                }
+                `
+            );
+        };
 
         this.grassInstanced = new THREE.InstancedMesh(bladeGeo, grassMat, tuftCount);
         this.grassInstanced.receiveShadow = false;
@@ -583,6 +607,47 @@ export class PastureEnvironment {
         distantBank.rotation.y = Math.PI * 0.5;
         this.landscapeGroup.add(distantBank);
 
+        // 3. Functionele Weide-elementen (Drinkbak & Voerhek)
+        // A. Weidedrinkbak (Galvanised water trough op X=6.5, Z=-2.5)
+        const troughGroup = new THREE.Group();
+        const troughMat = new THREE.MeshStandardMaterial({ color: 0x778899, metalness: 0.65, roughness: 0.35 });
+        const troughRim = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.6, 0.9), troughMat);
+        troughRim.position.set(0, 0.3, 0);
+        troughRim.castShadow = true;
+        troughGroup.add(troughRim);
+
+        // Wateroppervlak in drinkbak
+        const waterMat = new THREE.MeshStandardMaterial({ color: 0x336688, roughness: 0.1, metalness: 0.2 });
+        const water = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 0.75), waterMat);
+        water.rotation.x = -Math.PI / 2;
+        water.position.set(0, 0.52, 0);
+        troughGroup.add(water);
+        troughGroup.position.set(6.5, 0, -2.5);
+        this.landscapeGroup.add(troughGroup);
+
+        // B. Voerhek & Ligbox rand (Cubicle curb / feed barrier op X=-6.5, Z=0)
+        const feedGroup = new THREE.Group();
+        const concreteMat = new THREE.MeshStandardMaterial({ color: 0x999999, roughness: 0.85 });
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.25, 8.0), concreteMat);
+        curb.position.set(0, 0.125, 0);
+        curb.castShadow = true;
+        feedGroup.add(curb);
+
+        // Voerhek buizen (gegalvaniseerd staal)
+        const pipeMat = new THREE.MeshStandardMaterial({ color: 0xbbbbbb, metalness: 0.75, roughness: 0.25 });
+        for (let pz = -3.5; pz <= 3.5; pz += 1.4) {
+            const verticalPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 8), pipeMat);
+            verticalPipe.position.set(0, 0.65, pz);
+            verticalPipe.castShadow = true;
+            feedGroup.add(verticalPipe);
+        }
+        const topPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 7.5, 8), pipeMat);
+        topPipe.position.set(0, 1.15, 0);
+        topPipe.rotation.x = Math.PI / 2;
+        feedGroup.add(topPipe);
+        feedGroup.position.set(-6.5, 0, 0);
+        this.landscapeGroup.add(feedGroup);
+
         this.pastureGroup.add(this.landscapeGroup);
     }
 
@@ -620,8 +685,8 @@ export class PastureEnvironment {
             this.cloudsGroup.position.x = Math.sin(this.time * 0.02) * 5;
         }
 
-        if (this.grassInstanced) {
-            this.grassInstanced.rotation.z = Math.sin(this.time * 2.0) * 0.008;
+        if (this.grassWindUniforms) {
+            this.grassWindUniforms.uTime.value = this.time;
         }
     }
 }

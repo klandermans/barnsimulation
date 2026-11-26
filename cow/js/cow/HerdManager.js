@@ -448,6 +448,9 @@ export class HerdManager {
             case 'greeting':
                 this._setupGreeting();
                 break;
+            case 'mounting':
+                this._setupMounting();
+                break;
             case 'sync_grazing':
                 this._setupSyncGrazing();
                 break;
@@ -528,14 +531,14 @@ export class HerdManager {
     // Olfactorische herkenning via het vomeronasale orgaan
     _setupGreeting() {
         const cow1 = this.cows[0];
-        cow1.targetPos.set(0, 0, -0.75);
+        cow1.targetPos.set(0, 0, -1.1);
         cow1.targetRotY = 0;
         cow1.behavior.setGait('idle');
         cow1.behavior.state.socialSniffing = true;
 
         const cow4 = this.cows[3];
-        cow4.targetPos.set(0, 0, 0.75);
-        cow4.targetRotY = Math.PI; // Frontaal neus-aan-neus
+        cow4.targetPos.set(0, 0, 1.1);
+        cow4.targetRotY = Math.PI; // Frontaal neus-aan-neus op veilige anatomische afstand (2.2m tussen centra)
         cow4.behavior.setGait('idle');
         cow4.behavior.state.socialSniffing = true;
         cow4.behavior.state.flehmen = true;
@@ -549,6 +552,34 @@ export class HerdManager {
         cow3.targetPos.set(3.2, 0, 0);
         cow3.targetRotY = -0.5;
         cow3.behavior.setGait('grazing');
+    }
+
+    // ── 3b. Tochtigheidsgedrag & Bespringen (Mounting / Standing Heat) ────────
+    _setupMounting() {
+        // Koe 1 (staande tocht) staat stil met opgerichte kop en licht gekromd bekken
+        const cow1 = this.cows[0];
+        cow1.targetPos.set(0, 0, 0.4);
+        cow1.targetRotY = 0;
+        cow1.behavior.setGait('idle');
+        cow1.behavior.state.standingHeat = true;
+
+        // Koe 4 bespringt Koe 1 van achteren
+        const cow4 = this.cows[3];
+        cow4.targetPos.set(0, 0, -1.45);
+        cow4.targetRotY = 0; // Achter Koe 1 in dezelfde richting
+        cow4.behavior.setGait('walk');
+        cow4.behavior.state.mounting = true;
+
+        const cow2 = this.cows[1];
+        cow2.targetPos.set(-3.2, 0, 0);
+        cow2.targetRotY = 0.4;
+        cow2.behavior.setGait('grazing');
+
+        const cow3 = this.cows[2];
+        cow3.targetPos.set(3.0, 0, -0.8);
+        cow3.targetRotY = -0.6;
+        cow3.behavior.setGait('lyingSternal');
+        cow3.behavior.state.ruminating = true;
     }
 
     // ── 4. Kudde Synchroon Grazen (Rook & Huckle 1997) ───────────────────────
@@ -653,7 +684,49 @@ export class HerdManager {
         }
 
         // Vloeiende interpolatie (lerp) naar de doelposities en rotaties van de containergroepen
+        // plus autonome weidedynamiek (collision avoidance, weidegrenzen en graascyclus)
+        if (this.currentInteraction === 'free') {
+            if (this._freeWanderTimer === undefined) this._freeWanderTimer = 15.0;
+            this._freeWanderTimer -= dt;
+            if (this._freeWanderTimer <= 0) {
+                this._freeWanderTimer = 12.0 + Math.random() * 10.0;
+                // Eén van de koeien kiest een nieuwe rustige graasplek in het weiland
+                const randomCow = this.cows[Math.floor(Math.random() * this.cows.length)];
+                if (randomCow.behavior.state.gait === 'grazing' || randomCow.behavior.state.gait === 'idle') {
+                    const newAngle = Math.random() * Math.PI * 2;
+                    const newDist = 2.0 + Math.random() * 5.0;
+                    randomCow.targetPos.set(Math.cos(newAngle) * newDist, 0, Math.sin(newAngle) * newDist);
+                    randomCow.targetRotY = newAngle + Math.PI * 0.5;
+                }
+            }
+        }
+
+        // Onderlinge afstandswaarborging (Collision Avoidance: min 2.2m tussen koecentra)
+        for (let i = 0; i < this.cows.length; i++) {
+            for (let j = i + 1; j < this.cows.length; j++) {
+                const c1 = this.cows[i];
+                const c2 = this.cows[j];
+                const dx = c2.group.position.x - c1.group.position.x;
+                const dz = c2.group.position.z - c1.group.position.z;
+                const dist = Math.hypot(dx, dz);
+                const minDist = (this.currentInteraction === 'allogrooming' || this.currentInteraction === 'mounting') ? 1.4 : 2.2;
+                if (dist > 0.001 && dist < minDist) {
+                    const push = (minDist - dist) * 0.5 * Math.min(1.0, dt * 2.0);
+                    const nx = dx / dist;
+                    const nz = dz / dist;
+                    c1.group.position.x -= nx * push;
+                    c1.group.position.z -= nz * push;
+                    c2.group.position.x += nx * push;
+                    c2.group.position.z += nz * push;
+                }
+            }
+        }
+
         this.cows.forEach(cow => {
+            // Weiderand begrenzing (-11m tot +11m binnen houten weidehek)
+            cow.targetPos.x = Math.max(-11.0, Math.min(11.0, cow.targetPos.x));
+            cow.targetPos.z = Math.max(-11.0, Math.min(11.0, cow.targetPos.z));
+
             // Lerp positie in X en Z van de container groep
             cow.group.position.x = THREE.MathUtils.lerp(cow.group.position.x, cow.targetPos.x, dt * 2.5);
             cow.group.position.z = THREE.MathUtils.lerp(cow.group.position.z, cow.targetPos.z, dt * 2.5);
