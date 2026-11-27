@@ -2606,9 +2606,9 @@ export class CowBehavior {
         if (cycleEl) {
             if (this.state.gait === 'walk' || this.state.gait === 'trot' || this.state.gait === 'gallopPlay') {
                 const pct = Math.round(this.walkCyclePhase * 100);
-                cycleEl.textContent = `Cyclus: ${pct}%`;
+                cycleEl.textContent = isEn ? `Cycle: ${pct}%` : `Cyclus: ${pct}%`;
             } else {
-                cycleEl.textContent = 'Cyclus: —';
+                cycleEl.textContent = isEn ? 'Cycle: —' : 'Cyclus: —';
             }
         }
 

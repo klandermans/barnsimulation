@@ -1,12 +1,13 @@
 <!DOCTYPE html>
+
 <html lang="nl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🐄 Volledige 3D Koe Simulator — Alle Rundergedragingen & Biomechanica</title>
-    <link rel="stylesheet" href="style.css">
-    <!-- Import Map: Three.js r160 + addons via CDN -->
-    <script type="importmap">
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>🐄 Volledige 3D Koe Simulator — Alle Rundergedragingen &amp; Biomechanica</title>
+<link href="style.css" rel="stylesheet"/>
+<!-- Import Map: Three.js r160 + addons via CDN -->
+<script type="importmap">
     {
         "imports": {
             "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
@@ -16,934 +17,855 @@
     </script>
 </head>
 <body>
-    <div id="canvas-container"></div>
-
-    <!-- Loading overlay -->
-    <div id="loading-overlay">
-        <div class="loading-content">
-            <div class="cow-icon">🐄</div>
-            <div class="loading-bar-container">
-                <div id="loading-bar"></div>
-            </div>
-            <div id="loading-text">Volledig biologisch koemodel laden...</div>
-        </div>
-    </div>
-
-    <!-- Control Panel -->
-    <div id="control-panel">
-        <div id="panel-header">
-            <span data-i18n="panel_header_title">🐄 Koe Simulator — Gedrag & Exterieur</span>
-            <div style="display:flex; gap:6px; align-items:center;">
-                <button id="lang-toggle-btn" style="background:#3b82f6; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:700; cursor:pointer;" title="Switch language">🇬🇧 EN</button>
-                <button id="btn-run-validation-header" style="background:#10b981; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px;" title="Start geautomatiseerde biomechanische validatietests" data-i18n="btn_validation" data-i18n-title="btn_validation_title">🧪 Validatie</button>
-                <button id="panel-toggle" title="Klap paneel in/uit" data-i18n-title="panel_toggle_title">◀</button>
-            </div>
-        </div>
-
-        <!-- Tab Navigatie Header (5 Tabs: Fenotype, Productie, Gangwerk, Welzijn, Kudde) -->
-        <div class="tab-navigation">
-            <button class="tab-nav-btn active" data-tab="tab-fenotype" title="Lineair Exterieur, CRV Standaard (88-112), Hoornstatus & Vachten" data-i18n="tab_fenotype">🧬 Fenotype</button>
-            <button class="tab-nav-btn" data-tab="tab-productie" title="Melkproductie, Gehalten, NVI, INET, Robot & Speenconditie" data-i18n="tab_productie">🥛 Productie</button>
-            <button class="tab-nav-btn" data-tab="tab-gedrag" title="Gangwerk, Locomotie & 4-Hoeven Kreupelheid" data-i18n="tab_gedrag">🏃 Gangwerk</button>
-            <button class="tab-nav-btn" data-tab="tab-welzijn" title="Lichaamsconditie (BCS), Dracht, Pens, Mest, Ligcomfort & Koesignalen" data-i18n="tab_welzijn">❤️ Welzijn & Fysiologie</button>
-            <button class="tab-nav-btn" data-tab="tab-kudde" title="Kudde, Scène, Camera & Telemetrie" data-i18n="tab_kudde">🌿 Kudde</button>
-        </div>
-
-        <div id="panel-body">
-
-            <!-- ═══════════════════════════════════════════════════════════════════
+<div id="canvas-container"></div>
+<!-- Loading overlay -->
+<div id="loading-overlay">
+<div class="loading-content">
+<div class="cow-icon">🐄</div>
+<div class="loading-bar-container">
+<div id="loading-bar"></div>
+</div>
+<div data-i18n="volledig_biologisch_koemodel_laden" id="loading-text">Volledig biologisch koemodel laden...</div>
+</div>
+</div>
+<!-- Control Panel -->
+<div id="control-panel">
+<div id="panel-header">
+<span data-i18n="koe_simulator_gedrag_exterieur">🐄 Koe Simulator — Gedrag &amp; Exterieur</span>
+<div style="display:flex; gap:6px; align-items:center;">
+<button data-i18n="en" data-i18n-title="switch_language" id="lang-toggle-btn" style="background:#3b82f6; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:700; cursor:pointer;" title="Switch language">🇬🇧 EN</button>
+<button data-i18n="validatie" data-i18n-title="start_geautomatiseerde_biomechanische_va" id="btn-run-validation-header" style="background:#10b981; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px;" title="Start geautomatiseerde biomechanische validatietests">🧪 Validatie</button>
+<button data-i18n-title="klap_paneel_inuit" id="panel-toggle" title="Klap paneel in/uit">◀</button>
+</div>
+</div>
+<!-- Tab Navigatie Header (5 Tabs: Fenotype, Productie, Gangwerk, Welzijn, Kudde) -->
+<div class="tab-navigation">
+<button class="tab-nav-btn active" data-i18n="fenotype" data-i18n-title="lineair_exterieur_crv_standaard_88112_ho" data-tab="tab-fenotype" title="Lineair Exterieur, CRV Standaard (88-112), Hoornstatus &amp; Vachten">🧬 Fenotype</button>
+<button class="tab-nav-btn" data-i18n="productie" data-i18n-title="melkproductie_gehalten_nvi_inet_robot_sp" data-tab="tab-productie" title="Melkproductie, Gehalten, NVI, INET, Robot &amp; Speenconditie">🥛 Productie</button>
+<button class="tab-nav-btn" data-i18n="gangwerk" data-i18n-title="gangwerk_locomotie_4hoeven_kreupelheid" data-tab="tab-gedrag" title="Gangwerk, Locomotie &amp; 4-Hoeven Kreupelheid">🏃 Gangwerk</button>
+<button class="tab-nav-btn" data-i18n="welzijn_fysiologie" data-i18n-title="lichaamsconditie_bcs_dracht_pens_mest_li" data-tab="tab-welzijn" title="Lichaamsconditie (BCS), Dracht, Pens, Mest, Ligcomfort &amp; Koesignalen">❤️ Welzijn &amp; Fysiologie</button>
+<button class="tab-nav-btn" data-i18n="kudde" data-i18n-title="kudde_scène_camera_telemetrie" data-tab="tab-kudde" title="Kudde, Scène, Camera &amp; Telemetrie">🌿 Kudde</button>
+</div>
+<div id="panel-body">
+<!-- ═══════════════════════════════════════════════════════════════════
                  TAB 1: FENOTYPE, EXTERIEUR & LICHAAMSBOUW
                  ═══════════════════════════════════════════════════════════════════ -->
-            <div id="tab-fenotype" class="tab-content-pane active">
-
-                <!-- Focus Koe Paspoort Badge -->
-                <div class="section cow-focus-section" style="padding:6px 12px 8px 12px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-                        <span class="sub-label" style="margin:0;">Actieve Koe Focus:</span>
-                        <div class="cow-mini-buttons" style="display:flex; gap:3px;">
-                            <button class="cow-select-btn active" data-cow="0" style="padding:2px 6px; font-size:9.5px; border-radius:3px;">1. Bertha</button>
-                            <button class="cow-select-btn" data-cow="1" style="padding:2px 6px; font-size:9.5px; border-radius:3px;">2. Clara</button>
-                            <button class="cow-select-btn" data-cow="2" style="padding:2px 6px; font-size:9.5px; border-radius:3px;">3. Mina</button>
-                            <button class="cow-select-btn" data-cow="3" style="padding:2px 6px; font-size:9.5px; border-radius:3px;">4. Emma</button>
-                        </div>
-                    </div>
-                    <div id="cowPassportCard" style="font-size:10px; line-height:1.45; color:#f1f5f9; background:rgba(15,23,42,0.85); padding:6px 8px; border-radius:5px; border-left:3px solid #38bdf8;">
-                        <div style="font-weight:700; color:#38bdf8;" id="passportName">🐄 Bertha — Holstein-Friesian Zwartbont</div>
-                        <div style="color:#94a3b8; font-size:9.5px;" id="passportDetails">
-                            Pariteit: <strong style="color:#f8fafc;" id="passportParity">3e kalfs</strong> | Dracht: <strong style="color:#f8fafc;" id="passportGestation">140 d</strong> | Conditie: <strong style="color:#f8fafc;" id="passportBcs">BCS 3.00</strong><br>
-                            Exterieur: <strong style="color:#38bdf8;" id="passportBreeding">Totaal 108</strong> | Hoorns: <strong style="color:#4ade80;" id="passportHorns">🐂 Gehoornd</strong>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 1. CRV Lineair Exterieur (Keuring) -->
-                <div class="section">
-                    <div class="section-title">🧬 CRV Lineair Exterieur (Keuring)</div>
-
-                    <!-- Exterieur Presets -->
-                    <div class="hoof-preset-buttons" style="margin-bottom:6px; grid-template-columns: repeat(2, 1fr);">
-                        <button class="bv-preset-btn active" data-bv="delta_framework_red" title="Optimaal Exterieur: Totaal 108, Frame 106, Uier 104, Benen 107">⭐ Optimaal (108)</button>
-                        <button class="bv-preset-btn" data-bv="standard_neutral" title="Standaard melkkoe: Basis 100 voor alle lineaire kenmerken">⚪ Standaard (100)</button>
-                        <button class="bv-preset-btn" data-bv="show_conformation" title="Exterieurkampioen: Totaal 112, Uier 112, Frame 110">🏆 Keuring (112)</button>
-                        <button class="bv-preset-btn" data-bv="pasture_health" title="Robuuste weidekoe: Klauwgezondheid 109, Conditie 106">🌿 Weidekoe</button>
-                    </div>
-
-                    <!-- CRV Bovenbalk Scorekaart -->
-                    <div class="crv-bovenbalk-card">
-                        <div style="display:flex; justify-content:space-between; font-size:9px; font-weight:700; color:#94a3b8; text-transform:uppercase;">
-                            <span>CRV Exterieur Bovenbalk:</span>
-                            <span style="color:#38bdf8;">Betrouwbaarheid 96%</span>
-                        </div>
-                        <div class="crv-bovenbalk-grid">
-                            <div class="crv-bovenbalk-item">
-                                <div class="crv-bovenbalk-label">Frame</div>
-                                <div class="crv-bovenbalk-val" id="crvBvFrame">106</div>
-                            </div>
-                            <div class="crv-bovenbalk-item">
-                                <div class="crv-bovenbalk-label">Type</div>
-                                <div class="crv-bovenbalk-val" id="crvBvType">104</div>
-                            </div>
-                            <div class="crv-bovenbalk-item">
-                                <div class="crv-bovenbalk-label">Uier</div>
-                                <div class="crv-bovenbalk-val" id="crvBvUdder">104</div>
-                            </div>
-                            <div class="crv-bovenbalk-item">
-                                <div class="crv-bovenbalk-label">Benen</div>
-                                <div class="crv-bovenbalk-val" id="crvBvFeetLegs">107</div>
-                            </div>
-                            <div class="crv-bovenbalk-item total">
-                                <div class="crv-bovenbalk-label" style="color:#38bdf8;">Totaal</div>
-                                <div class="crv-bovenbalk-val" id="crvBvTotal" style="color:#f8fafc;">108</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- CRV Lineaire Onderbalk Sliders (88 - 112) -->
-                    <!-- Groep A: Frame & Inhoud -->
-                    <div class="crv-subgroup">
-                        <div class="crv-subgroup-title">
-                            <span>📐 Frame & Inhoud</span>
-                            <span style="font-size:8.5px; opacity:0.8;">88 - 112</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Hoogtemaat: 88 klein frame .. 112 groot frame (100 = 1.45m)">Hoogtemaat</label>
-                            <input type="range" id="bvStature" min="88" max="112" step="1" value="104">
-                            <span class="val" id="bvStatureVal">104</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Voorhand: 88 smal .. 112 breed en ruim">Voorhand</label>
-                            <input type="range" id="bvChestWidth" min="88" max="112" step="1" value="105">
-                            <span class="val" id="bvChestWidthVal">105</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Inhoud: 88 ondiep .. 112 veel ribdiepte">Inhoud</label>
-                            <input type="range" id="bvBodyDepth" min="88" max="112" step="1" value="106">
-                            <span class="val" id="bvBodyDepthVal">106</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Ribvorm / Melktype: 88 vlak .. 112 open gewelfde ribben">Ribvorm</label>
-                            <input type="range" id="bvAngularity" min="88" max="112" step="1" value="105">
-                            <span class="val" id="bvAngularityVal">105</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Kruisligging: 88 overbouwd/oplopend .. 100 optimaal .. 112 steil afhangend">Kruisligging</label>
-                            <input type="range" id="bvRumpAngle" min="88" max="112" step="1" value="101">
-                            <span class="val" id="bvRumpAngleVal">101</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Kruisbreedte: 88 smal .. 112 breed tussen zitbeenderen">Kruisbreedte</label>
-                            <input type="range" id="bvRumpWidth" min="88" max="112" step="1" value="101">
-                            <span class="val" id="bvRumpWidthVal">101</span>
-                        </div>
-                    </div>
-
-                    <!-- Groep B: Benen & Klauwen -->
-                    <div class="crv-subgroup">
-                        <div class="crv-subgroup-title">
-                            <span>🦶 Benen & Klauwen</span>
-                            <span style="font-size:8.5px; opacity:0.8;">88 - 112</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Beenstand achter: 88 koehakkig .. 112 parallel/recht">Beenst. Achter</label>
-                            <input type="range" id="bvRearLegRear" min="88" max="112" step="1" value="107">
-                            <span class="val" id="bvRearLegRearVal">107</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Beenstand zij: 88 steil .. 100 optimaal .. 112 sabelbenig">Beenst. Zij</label>
-                            <input type="range" id="bvRearLegSide" min="88" max="112" step="1" value="103">
-                            <span class="val" id="bvRearLegSideVal">103</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Klauwhoek: 88 lage verzenen/plat .. 112 steile klauw">Klauwhoek</label>
-                            <input type="range" id="bvClawAngle" min="88" max="112" step="1" value="102">
-                            <span class="val" id="bvClawAngleVal">102</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Voorbeenstand: 88 frans/buitenwaarts .. 112 recht">Voorbeenstand</label>
-                            <input type="range" id="bvFrontLegStance" min="88" max="112" step="1" value="102">
-                            <span class="val" id="bvFrontLegStanceVal">102</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Beengebruik: 88 stug .. 112 krachtig en soepel sporend">Beengebruik</label>
-                            <input type="range" id="bvLocomotion" min="88" max="112" step="1" value="106">
-                            <span class="val" id="bvLocomotionVal">106</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Klauwgezondheid (weerstand tegen Mortellaro en zoolzweren)">Klauwgezondh.</label>
-                            <input type="range" id="bvClawHealth" min="88" max="112" step="1" value="106">
-                            <span class="val" id="bvClawHealthVal">106</span>
-                        </div>
-                    </div>
-
-                    <!-- Groep C: Uier & Spenen -->
-                    <div class="crv-subgroup">
-                        <div class="crv-subgroup-title">
-                            <span>🥛 Uier & Spenen</span>
-                            <span style="font-size:8.5px; opacity:0.8;">88 - 112</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Uierdiepte: 88 diep onder hakken .. 112 ondiep/ruim boven hak">Uierdiepte</label>
-                            <input type="range" id="bvUdderDepth" min="88" max="112" step="1" value="105">
-                            <span class="val" id="bvUdderDepthVal">105</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Vooruieraanhechting: 88 los/steil .. 112 strak en vloeiend">Vooruieraanh.</label>
-                            <input type="range" id="bvForeUdder" min="88" max="112" step="1" value="105">
-                            <span class="val" id="bvForeUdderVal">105</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Ophangband: 88 slap .. 112 diepe centrale steungroef">Ophangband</label>
-                            <input type="range" id="bvCleft" min="88" max="112" step="1" value="101">
-                            <span class="val" id="bvCleftVal">101</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Voorspeenplaatsing: 88 wijd .. 112 centraal onder kwartieren">Voorspeenpl.</label>
-                            <input type="range" id="bvFrontTeatPlacement" min="88" max="112" step="1" value="105">
-                            <span class="val" id="bvFrontTeatPlacementVal">105</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Achterspeenplaatsing: 88 wijd .. 112 centraal">Achterspeenpl.</label>
-                            <input type="range" id="bvRearTeatPlacement" min="88" max="112" step="1" value="102">
-                            <span class="val" id="bvRearTeatPlacementVal">102</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Speenlengte: 88 kort (3.8 cm) .. 103 ideaal .. 112 lang (6.5 cm)">Speenlengte</label>
-                            <input type="range" id="bvTeatLength" min="88" max="112" step="1" value="103">
-                            <span class="val" id="bvTeatLengthVal">103</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Achteruierhoogte: 88 laag .. 112 hoog aangehecht">Achteruierh.</label>
-                            <input type="range" id="bvRearUdderHeight" min="88" max="112" step="1" value="102">
-                            <span class="val" id="bvRearUdderHeightVal">102</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2. Hoornstatus & Vaste Exterieurkenmerken -->
-                <div class="section">
-                    <div class="section-title">🐂 Hoornstatus & Vaste Exterieurkenmerken</div>
-
-                    <div class="horn-control-group" style="background:rgba(15,23,42,0.65); padding:6px 8px; border-radius:5px; border:1px solid #334155;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-                            <span style="font-size:10px; font-weight:600; color:#f8fafc;">🐂 Hoornstatus:</span>
-                            <span id="hornStatusBadge" style="font-size:9.5px; color:#4ade80; font-weight:bold;">🐂 Volledig Gehoornd</span>
-                        </div>
-                        <div class="hoof-preset-buttons" style="grid-template-columns: repeat(3, 1fr); gap:4px; margin-bottom:5px;">
-                            <button class="horn-btn" data-horn="polled">✨ Onthoorn</button>
-                            <button class="horn-btn" data-horn="scurs">🔹 Stompjes</button>
-                            <button class="horn-btn active" data-horn="horned">🐂 Gehoornd</button>
-                        </div>
-                        <div class="slider-row" style="margin:0;">
-                            <label>Hoornlengte</label>
-                            <input type="range" id="hornLengthSlider" min="0" max="1.3" step="0.05" value="1.0">
-                            <span class="val" id="hornLengthVal">100%</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 3. Vacht & Procedurale Huidgenerator -->
-                <div class="section skin-generator-section">
-                    <div class="section-title">🎨 Vacht, Rassen & Huidgenerator</div>
-                    
-                    <div class="texture-buttons" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:4px; margin-bottom:7px;">
-                        <button class="tex-btn active" data-tex="blackwhite">Zwartbont</button>
-                        <button class="tex-btn" data-tex="redwhite">Roodbont</button>
-                        <button class="tex-btn" data-tex="blaarkop">Blaarkop</button>
-                        <button class="tex-btn" data-tex="lakenvelder">Lakenvelder</button>
-                        <button class="tex-btn" data-tex="witrug">Witrug</button>
-                        <button class="tex-btn" data-tex="jersey">Jersey</button>
-                        <button class="tex-btn" data-tex="simmentaler">Simmental</button>
-                        <button class="tex-btn" data-tex="angus">Angus</button>
-                        <button class="tex-btn" data-tex="charolais">Charolais</button>
-                    </div>
-
-                    <div style="display:flex; gap:5px; margin-bottom:7px;">
-                        <button id="btnGenRandomSkin" class="action-btn" style="flex:1; background:#0284c7; color:#fff; font-weight:bold; padding:6px 4px; font-size:9.5px; border:none; border-radius:4px; cursor:pointer;" title="Genereer uniek biologisch vlekkenpatroon">
+<div class="tab-content-pane active" id="tab-fenotype">
+<!-- Focus Koe Paspoort Badge -->
+<div class="section cow-focus-section" style="padding:6px 12px 8px 12px;">
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+<span class="sub-label" data-i18n="actieve_koe_focus" style="margin:0;">Actieve Koe Focus:</span>
+<div class="cow-mini-buttons" style="display:flex; gap:3px;">
+<button class="cow-select-btn active" data-cow="0" style="padding:2px 6px; font-size:9.5px; border-radius:3px;">1. Bertha</button>
+<button class="cow-select-btn" data-cow="1" style="padding:2px 6px; font-size:9.5px; border-radius:3px;">2. Clara</button>
+<button class="cow-select-btn" data-cow="2" style="padding:2px 6px; font-size:9.5px; border-radius:3px;">3. Mina</button>
+<button class="cow-select-btn" data-cow="3" style="padding:2px 6px; font-size:9.5px; border-radius:3px;">4. Emma</button>
+</div>
+</div>
+<div id="cowPassportCard" style="font-size:10px; line-height:1.45; color:#f1f5f9; background:rgba(15,23,42,0.85); padding:6px 8px; border-radius:5px; border-left:3px solid #38bdf8;">
+<div data-i18n="bertha_holsteinfriesian_zwartbont" id="passportName" style="font-weight:700; color:#38bdf8;">🐄 Bertha — Holstein-Friesian Zwartbont</div>
+<div id="passportDetails" style="color:#94a3b8; font-size:9.5px;">
+                            <span data-i18n="pariteit">Pariteit</span>: <strong data-i18n="k_3e_kalfs" id="passportParity" style="color:#f8fafc;">3e kalfs</strong> | <span data-i18n="dracht">Dracht</span>: <strong id="passportGestation" style="color:#f8fafc;">140 d</strong> | <span data-i18n="conditie">Conditie</span>: <strong data-i18n="bcs_300" id="passportBcs" style="color:#f8fafc;">BCS 3.00</strong><br/>
+                            <span data-i18n="exterieur">Exterieur</span>: <strong data-i18n="totaal_108" id="passportBreeding" style="color:#38bdf8;">Totaal 108</strong> | <span data-i18n="hoorns">Hoorns</span>: <strong data-i18n="gehoornd" id="passportHorns" style="color:#4ade80;">🐂 Gehoornd</strong>
+</div>
+</div>
+</div>
+<!-- 1. CRV Lineair Exterieur (Keuring) -->
+<div class="section">
+<div class="section-title" data-i18n="crv_lineair_exterieur_keuring">🧬 CRV Lineair Exterieur (Keuring)</div>
+<!-- Exterieur Presets -->
+<div class="hoof-preset-buttons" style="margin-bottom:6px; grid-template-columns: repeat(2, 1fr);">
+<button class="bv-preset-btn active" data-bv="delta_framework_red" data-i18n="optimaal_108" data-i18n-title="optimaal_exterieur_totaal_108_frame_106_" title="Optimaal Exterieur: Totaal 108, Frame 106, Uier 104, Benen 107">⭐ Optimaal (108)</button>
+<button class="bv-preset-btn" data-bv="standard_neutral" data-i18n="standaard_100" data-i18n-title="standaard_melkkoe_basis_100_voor_alle_li" title="Standaard melkkoe: Basis 100 voor alle lineaire kenmerken">⚪ Standaard (100)</button>
+<button class="bv-preset-btn" data-bv="show_conformation" data-i18n="keuring_112" data-i18n-title="exterieurkampioen_totaal_112_uier_112_fr" title="Exterieurkampioen: Totaal 112, Uier 112, Frame 110">🏆 Keuring (112)</button>
+<button class="bv-preset-btn" data-bv="pasture_health" data-i18n="weidekoe" data-i18n-title="robuuste_weidekoe_klauwgezondheid_109_co" title="Robuuste weidekoe: Klauwgezondheid 109, Conditie 106">🌿 Weidekoe</button>
+</div>
+<!-- CRV Bovenbalk Scorekaart -->
+<div class="crv-bovenbalk-card">
+<div style="display:flex; justify-content:space-between; font-size:9px; font-weight:700; color:#94a3b8; text-transform:uppercase;">
+<span data-i18n="crv_exterieur_bovenbalk">CRV Exterieur Bovenbalk:</span>
+<span data-i18n="betrouwbaarheid_96" style="color:#38bdf8;">Betrouwbaarheid 96%</span>
+</div>
+<div class="crv-bovenbalk-grid">
+<div class="crv-bovenbalk-item">
+<div class="crv-bovenbalk-label" data-i18n="frame">Frame</div>
+<div class="crv-bovenbalk-val" id="crvBvFrame">106</div>
+</div>
+<div class="crv-bovenbalk-item">
+<div class="crv-bovenbalk-label" data-i18n="type">Type</div>
+<div class="crv-bovenbalk-val" id="crvBvType">104</div>
+</div>
+<div class="crv-bovenbalk-item">
+<div class="crv-bovenbalk-label" data-i18n="uier">Uier</div>
+<div class="crv-bovenbalk-val" id="crvBvUdder">104</div>
+</div>
+<div class="crv-bovenbalk-item">
+<div class="crv-bovenbalk-label" data-i18n="benen">Benen</div>
+<div class="crv-bovenbalk-val" id="crvBvFeetLegs">107</div>
+</div>
+<div class="crv-bovenbalk-item total">
+<div class="crv-bovenbalk-label" data-i18n="totaal" style="color:#38bdf8;">Totaal</div>
+<div class="crv-bovenbalk-val" id="crvBvTotal" style="color:#f8fafc;">108</div>
+</div>
+</div>
+</div>
+<!-- CRV Lineaire Onderbalk Sliders (88 - 112) -->
+<!-- Groep A: Frame & Inhoud -->
+<div class="crv-subgroup">
+<div class="crv-subgroup-title">
+<span data-i18n="frame_inhoud">📐 Frame &amp; Inhoud</span>
+<span style="font-size:8.5px; opacity:0.8;">88 - 112</span>
+</div>
+<div class="slider-row">
+<label data-i18n="hoogtemaat" data-i18n-title="hoogtemaat_88_klein_frame_112_groot_fram" title="Hoogtemaat: 88 klein frame .. 112 groot frame (100 = 1.45m)">Hoogtemaat</label>
+<input id="bvStature" max="112" min="88" step="1" type="range" value="104"/>
+<span class="val" id="bvStatureVal">104</span>
+</div>
+<div class="slider-row">
+<label data-i18n="voorhand" data-i18n-title="voorhand_88_smal_112_breed_en_ruim" title="Voorhand: 88 smal .. 112 breed en ruim">Voorhand</label>
+<input id="bvChestWidth" max="112" min="88" step="1" type="range" value="105"/>
+<span class="val" id="bvChestWidthVal">105</span>
+</div>
+<div class="slider-row">
+<label data-i18n="inhoud" data-i18n-title="inhoud_88_ondiep_112_veel_ribdiepte" title="Inhoud: 88 ondiep .. 112 veel ribdiepte">Inhoud</label>
+<input id="bvBodyDepth" max="112" min="88" step="1" type="range" value="106"/>
+<span class="val" id="bvBodyDepthVal">106</span>
+</div>
+<div class="slider-row">
+<label data-i18n="ribvorm" data-i18n-title="ribvorm_melktype_88_vlak_112_open_gewelf" title="Ribvorm / Melktype: 88 vlak .. 112 open gewelfde ribben">Ribvorm</label>
+<input id="bvAngularity" max="112" min="88" step="1" type="range" value="105"/>
+<span class="val" id="bvAngularityVal">105</span>
+</div>
+<div class="slider-row">
+<label data-i18n="kruisligging" data-i18n-title="kruisligging_88_overbouwdoplopend_100_op" title="Kruisligging: 88 overbouwd/oplopend .. 100 optimaal .. 112 steil afhangend">Kruisligging</label>
+<input id="bvRumpAngle" max="112" min="88" step="1" type="range" value="101"/>
+<span class="val" id="bvRumpAngleVal">101</span>
+</div>
+<div class="slider-row">
+<label data-i18n="kruisbreedte" data-i18n-title="kruisbreedte_88_smal_112_breed_tussen_zi" title="Kruisbreedte: 88 smal .. 112 breed tussen zitbeenderen">Kruisbreedte</label>
+<input id="bvRumpWidth" max="112" min="88" step="1" type="range" value="101"/>
+<span class="val" id="bvRumpWidthVal">101</span>
+</div>
+</div>
+<!-- Groep B: Benen & Klauwen -->
+<div class="crv-subgroup">
+<div class="crv-subgroup-title">
+<span data-i18n="benen_klauwen">🦶 Benen &amp; Klauwen</span>
+<span style="font-size:8.5px; opacity:0.8;">88 - 112</span>
+</div>
+<div class="slider-row">
+<label data-i18n="beenst_achter" data-i18n-title="beenstand_achter_88_koehakkig_112_parall" title="Beenstand achter: 88 koehakkig .. 112 parallel/recht">Beenst. Achter</label>
+<input id="bvRearLegRear" max="112" min="88" step="1" type="range" value="107"/>
+<span class="val" id="bvRearLegRearVal">107</span>
+</div>
+<div class="slider-row">
+<label data-i18n="beenst_zij" data-i18n-title="beenstand_zij_88_steil_100_optimaal_112_" title="Beenstand zij: 88 steil .. 100 optimaal .. 112 sabelbenig">Beenst. Zij</label>
+<input id="bvRearLegSide" max="112" min="88" step="1" type="range" value="103"/>
+<span class="val" id="bvRearLegSideVal">103</span>
+</div>
+<div class="slider-row">
+<label data-i18n="klauwhoek" data-i18n-title="klauwhoek_88_lage_verzenenplat_112_steil" title="Klauwhoek: 88 lage verzenen/plat .. 112 steile klauw">Klauwhoek</label>
+<input id="bvClawAngle" max="112" min="88" step="1" type="range" value="102"/>
+<span class="val" id="bvClawAngleVal">102</span>
+</div>
+<div class="slider-row">
+<label data-i18n="voorbeenstand" data-i18n-title="voorbeenstand_88_fransbuitenwaarts_112_r" title="Voorbeenstand: 88 frans/buitenwaarts .. 112 recht">Voorbeenstand</label>
+<input id="bvFrontLegStance" max="112" min="88" step="1" type="range" value="102"/>
+<span class="val" id="bvFrontLegStanceVal">102</span>
+</div>
+<div class="slider-row">
+<label data-i18n="beengebruik" data-i18n-title="beengebruik_88_stug_112_krachtig_en_soep" title="Beengebruik: 88 stug .. 112 krachtig en soepel sporend">Beengebruik</label>
+<input id="bvLocomotion" max="112" min="88" step="1" type="range" value="106"/>
+<span class="val" id="bvLocomotionVal">106</span>
+</div>
+<div class="slider-row">
+<label data-i18n="klauwgezondh" data-i18n-title="klauwgezondheid_weerstand_tegen_mortella" title="Klauwgezondheid (weerstand tegen Mortellaro en zoolzweren)">Klauwgezondh.</label>
+<input id="bvClawHealth" max="112" min="88" step="1" type="range" value="106"/>
+<span class="val" id="bvClawHealthVal">106</span>
+</div>
+</div>
+<!-- Groep C: Uier & Spenen -->
+<div class="crv-subgroup">
+<div class="crv-subgroup-title">
+<span data-i18n="uier_spenen">🥛 Uier &amp; Spenen</span>
+<span style="font-size:8.5px; opacity:0.8;">88 - 112</span>
+</div>
+<div class="slider-row">
+<label data-i18n="uierdiepte" data-i18n-title="uierdiepte_88_diep_onder_hakken_112_ondi" title="Uierdiepte: 88 diep onder hakken .. 112 ondiep/ruim boven hak">Uierdiepte</label>
+<input id="bvUdderDepth" max="112" min="88" step="1" type="range" value="105"/>
+<span class="val" id="bvUdderDepthVal">105</span>
+</div>
+<div class="slider-row">
+<label data-i18n="vooruieraanh" data-i18n-title="vooruieraanhechting_88_lossteil_112_stra" title="Vooruieraanhechting: 88 los/steil .. 112 strak en vloeiend">Vooruieraanh.</label>
+<input id="bvForeUdder" max="112" min="88" step="1" type="range" value="105"/>
+<span class="val" id="bvForeUdderVal">105</span>
+</div>
+<div class="slider-row">
+<label data-i18n="ophangband" data-i18n-title="ophangband_88_slap_112_diepe_centrale_st" title="Ophangband: 88 slap .. 112 diepe centrale steungroef">Ophangband</label>
+<input id="bvCleft" max="112" min="88" step="1" type="range" value="101"/>
+<span class="val" id="bvCleftVal">101</span>
+</div>
+<div class="slider-row">
+<label data-i18n="voorspeenpl" data-i18n-title="voorspeenplaatsing_88_wijd_112_centraal_" title="Voorspeenplaatsing: 88 wijd .. 112 centraal onder kwartieren">Voorspeenpl.</label>
+<input id="bvFrontTeatPlacement" max="112" min="88" step="1" type="range" value="105"/>
+<span class="val" id="bvFrontTeatPlacementVal">105</span>
+</div>
+<div class="slider-row">
+<label data-i18n="achterspeenpl" data-i18n-title="achterspeenplaatsing_88_wijd_112_centraa" title="Achterspeenplaatsing: 88 wijd .. 112 centraal">Achterspeenpl.</label>
+<input id="bvRearTeatPlacement" max="112" min="88" step="1" type="range" value="102"/>
+<span class="val" id="bvRearTeatPlacementVal">102</span>
+</div>
+<div class="slider-row">
+<label data-i18n="speenlengte" data-i18n-title="speenlengte_88_kort_38_cm_103_ideaal_112" title="Speenlengte: 88 kort (3.8 cm) .. 103 ideaal .. 112 lang (6.5 cm)">Speenlengte</label>
+<input id="bvTeatLength" max="112" min="88" step="1" type="range" value="103"/>
+<span class="val" id="bvTeatLengthVal">103</span>
+</div>
+<div class="slider-row">
+<label data-i18n="achteruierh" data-i18n-title="achteruierhoogte_88_laag_112_hoog_aangeh" title="Achteruierhoogte: 88 laag .. 112 hoog aangehecht">Achteruierh.</label>
+<input id="bvRearUdderHeight" max="112" min="88" step="1" type="range" value="102"/>
+<span class="val" id="bvRearUdderHeightVal">102</span>
+</div>
+</div>
+</div>
+<!-- 2. Hoornstatus & Vaste Exterieurkenmerken -->
+<div class="section">
+<div class="section-title" data-i18n="hoornstatus_vaste_exterieurkenmerken">🐂 Hoornstatus &amp; Vaste Exterieurkenmerken</div>
+<div class="horn-control-group" style="background:rgba(15,23,42,0.65); padding:6px 8px; border-radius:5px; border:1px solid #334155;">
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+<span data-i18n="hoornstatus" style="font-size:10px; font-weight:600; color:#f8fafc;">🐂 Hoornstatus:</span>
+<span data-i18n="volledig_gehoornd" id="hornStatusBadge" style="font-size:9.5px; color:#4ade80; font-weight:bold;">🐂 Volledig Gehoornd</span>
+</div>
+<div class="hoof-preset-buttons" style="grid-template-columns: repeat(3, 1fr); gap:4px; margin-bottom:5px;">
+<button class="horn-btn" data-horn="polled" data-i18n="onthoorn">✨ Onthoorn</button>
+<button class="horn-btn" data-horn="scurs" data-i18n="stompjes">🔹 Stompjes</button>
+<button class="horn-btn active" data-horn="horned" data-i18n="gehoornd">🐂 Gehoornd</button>
+</div>
+<div class="slider-row" style="margin:0;">
+<label data-i18n="hoornlengte">Hoornlengte</label>
+<input id="hornLengthSlider" max="1.3" min="0" step="0.05" type="range" value="1.0"/>
+<span class="val" id="hornLengthVal">100%</span>
+</div>
+</div>
+</div>
+<!-- 3. Vacht & Procedurale Huidgenerator -->
+<div class="section skin-generator-section">
+<div class="section-title" data-i18n="vacht_rassen_huidgenerator">🎨 Vacht, Rassen &amp; Huidgenerator</div>
+<div class="texture-buttons" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:4px; margin-bottom:7px;">
+<button class="tex-btn active" data-i18n="zwartbont" data-tex="blackwhite">Zwartbont</button>
+<button class="tex-btn" data-i18n="roodbont" data-tex="redwhite">Roodbont</button>
+<button class="tex-btn" data-i18n="blaarkop" data-tex="blaarkop">Blaarkop</button>
+<button class="tex-btn" data-i18n="lakenvelder" data-tex="lakenvelder">Lakenvelder</button>
+<button class="tex-btn" data-i18n="witrug" data-tex="witrug">Witrug</button>
+<button class="tex-btn" data-i18n="jersey" data-tex="jersey">Jersey</button>
+<button class="tex-btn" data-i18n="simmental" data-tex="simmentaler">Simmental</button>
+<button class="tex-btn" data-i18n="angus" data-tex="angus">Angus</button>
+<button class="tex-btn" data-i18n="charolais" data-tex="charolais">Charolais</button>
+</div>
+<div style="display:flex; gap:5px; margin-bottom:7px;">
+<button class="action-btn" data-i18n="willekeurige_huid" data-i18n-title="genereer_uniek_biologisch_vlekkenpatroon" id="btnGenRandomSkin" style="flex:1; background:#0284c7; color:#fff; font-weight:bold; padding:6px 4px; font-size:9.5px; border:none; border-radius:4px; cursor:pointer;" title="Genereer uniek biologisch vlekkenpatroon">
                             🎲 Willekeurige Huid
                         </button>
-                        <button id="btnRandomizeHerd" class="action-btn" style="flex:1; background:#0d9488; color:#fff; font-weight:bold; padding:6px 4px; font-size:9.5px; border:none; border-radius:4px; cursor:pointer;" title="Kudde randomizen">
+<button class="action-btn" data-i18n="kudde_randomizen_1" data-i18n-title="kudde_randomizen" id="btnRandomizeHerd" style="flex:1; background:#0d9488; color:#fff; font-weight:bold; padding:6px 4px; font-size:9.5px; border:none; border-radius:4px; cursor:pointer;" title="Kudde randomizen">
                             🐄 Kudde Randomizen
                         </button>
-                    </div>
-
-                    <!-- Domain Randomization Tints -->
-                    <div style="display:flex; gap:4px; margin-bottom:7px;">
-                        <button class="tint-btn" data-tint="random" style="flex:1; font-size:9px; padding:3px; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:3px; cursor:pointer;">🌈 Tint</button>
-                        <button class="tint-btn" data-tint="red" style="flex:1; font-size:9px; padding:3px; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:3px; cursor:pointer;">Vos</button>
-                        <button class="tint-btn" data-tint="jersey" style="flex:1; font-size:9px; padding:3px; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:3px; cursor:pointer;">Karamel</button>
-                        <button class="tint-btn" data-tint="angus" style="flex:1; font-size:9px; padding:3px; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:3px; cursor:pointer;">Houtskool</button>
-                    </div>
-
-                    <div class="slider-row">
-                        <label>Vlekdekking</label>
-                        <input type="range" id="skinDensity" min="0.10" max="0.90" step="0.05" value="0.50">
-                        <span class="val" id="skinDensityVal">50%</span>
-                    </div>
-                    <div class="slider-row">
-                        <label>Vlekgrootte</label>
-                        <input type="range" id="skinSpotSize" min="0.5" max="2.0" step="0.1" value="1.0">
-                        <span class="val" id="skinSpotSizeVal">1.0x</span>
-                    </div>
-
-                    <div class="check-row" style="margin-top:5px; font-size:10.5px;">
-                        <label><input type="checkbox" id="chkPbrEnabled" checked> 💎 PBR Reliëf (Normals & Glans)</label>
-                    </div>
-                    <div style="margin-top:5px;">
-                        <button id="btnRandomMorphology" class="action-btn" style="width:100%; font-size:9.5px; padding:5px; background:rgba(30,41,59,0.9); color:#93c5fd; border:1px solid #3b82f6; border-radius:4px; cursor:pointer;">
-                            ⚖️ Randomizeer Lichaamsbouw (Girth & Lengte)
+</div>
+<!-- Domain Randomization Tints -->
+<div style="display:flex; gap:4px; margin-bottom:7px;">
+<button class="tint-btn" data-i18n="tint" data-tint="random" style="flex:1; font-size:9px; padding:3px; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:3px; cursor:pointer;">🌈 Tint</button>
+<button class="tint-btn" data-i18n="vos" data-tint="red" style="flex:1; font-size:9px; padding:3px; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:3px; cursor:pointer;">Vos</button>
+<button class="tint-btn" data-i18n="karamel" data-tint="jersey" style="flex:1; font-size:9px; padding:3px; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:3px; cursor:pointer;">Karamel</button>
+<button class="tint-btn" data-i18n="houtskool" data-tint="angus" style="flex:1; font-size:9px; padding:3px; background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:3px; cursor:pointer;">Houtskool</button>
+</div>
+<div class="slider-row">
+<label data-i18n="vlekdekking">Vlekdekking</label>
+<input id="skinDensity" max="0.90" min="0.10" step="0.05" type="range" value="0.50"/>
+<span class="val" id="skinDensityVal">50%</span>
+</div>
+<div class="slider-row">
+<label data-i18n="vlekgrootte">Vlekgrootte</label>
+<input id="skinSpotSize" max="2.0" min="0.5" step="0.1" type="range" value="1.0"/>
+<span class="val" id="skinSpotSizeVal">1.0x</span>
+</div>
+<div class="check-row" style="margin-top:5px; font-size:10.5px;">
+<label><input checked="" id="chkPbrEnabled" type="checkbox"/> 💎 PBR Reliëf (Normals &amp; Glans)</label>
+</div>
+<div style="margin-top:5px;">
+<button class="action-btn" data-i18n="randomizeer_lichaamsbouw_girth_lengte" id="btnRandomMorphology" style="width:100%; font-size:9.5px; padding:5px; background:rgba(30,41,59,0.9); color:#93c5fd; border:1px solid #3b82f6; border-radius:4px; cursor:pointer;">
+                            ⚖️ Randomizeer Lichaamsbouw (Girth &amp; Lengte)
                         </button>
-                    </div>
-                </div>
-
-            </div>
-
-
-            <!-- ═══════════════════════════════════════════════════════════════════
+</div>
+</div>
+</div>
+<!-- ═══════════════════════════════════════════════════════════════════
                  TAB 2: PRODUCTIE & FOKWAARDEN (NVI / INET / MELKAANLEG)
                  ═══════════════════════════════════════════════════════════════════ -->
-            <div id="tab-productie" class="tab-content-pane">
-
-                <!-- 1. Economische Indexen & Duurzaamheid -->
-                <div class="section">
-                    <div class="section-title">📊 Economische Indexen & Duurzaamheid</div>
-
-                    <!-- Productie Presets -->
-                    <div class="hoof-preset-buttons" style="margin-bottom:8px; grid-template-columns: repeat(2, 1fr);">
-                        <button class="prod-preset-btn active" data-prodpreset="delta_framework_red" title="Gebalanceerde Melkproductie: +738 kg melk, hoge gehalten (+0,19%V, +0,17%E), INET 331">🥛 Gebalanceerd (+738 kg)</button>
-                        <button class="prod-preset-btn" data-prodpreset="balanced_nvi" title="NVI Topper: +1150 kg melk, NVI 335, INET 285">⚖️ NVI Topper (+335)</button>
-                        <button class="prod-preset-btn" data-prodpreset="high_components" title="Hoge Gehalten: +0,45% Vet, +0,28% Eiwit, INET 310">🧀 Hoge Gehalten</button>
-                        <button class="prod-preset-btn" data-prodpreset="pasture_robust" title="Robuust & Weide: +450 kg melk, levensduur (+550 d), klauwgezondheid 109">🌿 Robuuste Weide</button>
-                    </div>
-
-                    <div class="prod-metric-grid">
-                        <div class="prod-metric-item highlight">
-                            <div class="prod-metric-label">NVI Index</div>
-                            <div class="prod-metric-val" id="prodNviVal">+181</div>
+<div class="tab-content-pane" id="tab-productie">
+<!-- 1. Economische Indexen & Duurzaamheid -->
+<div class="section">
+<div class="section-title" data-i18n="economische_indexen_duurzaamheid">📊 Economische Indexen &amp; Duurzaamheid</div>
+<!-- Productie Presets -->
+<div class="hoof-preset-buttons" style="margin-bottom:8px; grid-template-columns: repeat(2, 1fr);">
+<button class="prod-preset-btn active" data-i18n="gebalanceerd_738_kg" data-i18n-title="gebalanceerde_melkproductie_738_kg_melk_" data-prodpreset="delta_framework_red" title="Gebalanceerde Melkproductie: +738 kg melk, hoge gehalten (+0,19%V, +0,17%E), INET 331">🥛 Gebalanceerd (+738 kg)</button>
+<button class="prod-preset-btn" data-i18n="nvi_topper_335" data-i18n-title="nvi_topper_1150_kg_melk_nvi_335_inet_285" data-prodpreset="balanced_nvi" title="NVI Topper: +1150 kg melk, NVI 335, INET 285">⚖️ NVI Topper (+335)</button>
+<button class="prod-preset-btn" data-i18n="hoge_gehalten" data-i18n-title="hoge_gehalten_045_vet_028_eiwit_inet_310" data-prodpreset="high_components" title="Hoge Gehalten: +0,45% Vet, +0,28% Eiwit, INET 310">🧀 Hoge Gehalten</button>
+<button class="prod-preset-btn" data-i18n="robuuste_weide" data-i18n-title="robuust_weide_450_kg_melk_levensduur_550" data-prodpreset="pasture_robust" title="Robuust &amp; Weide: +450 kg melk, levensduur (+550 d), klauwgezondheid 109">🌿 Robuuste Weide</button>
+</div>
+<div class="prod-metric-grid">
+<div class="prod-metric-item highlight">
+<div class="prod-metric-label" data-i18n="nvi_index">NVI Index</div>
+<div class="prod-metric-val" id="prodNviVal">+181</div>
+</div>
+<div class="prod-metric-item highlight">
+<div class="prod-metric-label" data-i18n="inet_opbrengst">INET Opbrengst</div>
+<div class="prod-metric-val" id="prodInetVal">€331</div>
+</div>
+<div class="prod-metric-item">
+<div class="prod-metric-label" data-i18n="levensduur">Levensduur</div>
+<div class="prod-metric-val" id="prodLongevityVal">+212 d</div>
+</div>
+</div>
+<div class="slider-row" style="margin-top:8px;">
+<label data-i18n="levensduur" data-i18n-title="levensduur_fokwaarde_in_productiedagen" title="Levensduur fokwaarde in productiedagen">Levensduur</label>
+<input id="prodLongevity" max="1000" min="-400" step="25" type="range" value="212"/>
+<span class="val" id="prodLongevitySliderVal">+212 d</span>
+</div>
+<div class="slider-row">
+<label data-i18n="voerefficiëntie" data-i18n-title="voerefficiëntie_fokwaarde_100_gemiddeld_" title="Voerefficiëntie fokwaarde (100 = gemiddeld, &gt;104 = zeer efficiënt)">Voerefficiëntie</label>
+<input id="prodFeedEfficiency" max="112" min="88" step="1" type="range" value="101"/>
+<span class="val" id="prodFeedEfficiencyVal">101</span>
+</div>
+</div>
+<!-- 3. Melkproductie & Gehalten -->
+<div class="section">
+<div class="section-title" data-i18n="melkproductie_gehalten_fokwaarde">🥛 Melkproductie &amp; Gehalten (Fokwaarde)</div>
+<!-- Berekende Vet kg & Eiwit kg Banner -->
+<div style="display:flex; justify-content:space-between; align-items:center; background:rgba(30,41,59,0.7); padding:5px 8px; border-radius:5px; margin-bottom:7px; border:1px solid #334155; font-size:10px;">
+<span data-i18n="berekende_kg_vet_eiwit">Berekende kg Vet &amp; Eiwit:</span>
+<div style="font-weight:700;">
+<span id="prodFatKgBadge" style="color:#fbbf24;">+50 kg V</span> | 
+                            <span id="prodProteinKgBadge" style="color:#60a5fa;">+42 kg E</span>
+</div>
+</div>
+<div class="slider-row">
+<label data-i18n="kg_melk" data-i18n-title="melkproductie_vererving_in_kg_melk_per_l" title="Melkproductie vererving in kg melk per lactatie">kg Melk</label>
+<input id="prodKgMilk" max="2500" min="-1000" step="25" type="range" value="738"/>
+<span class="val" id="prodKgMilkVal">+738 kg</span>
+</div>
+<div class="slider-row">
+<label data-i18n="vet" data-i18n-title="vetgehalte_afwijking_in_vet" title="Vetgehalte afwijking in % vet">Vet %</label>
+<input id="prodPctFat" max="0.80" min="-0.60" step="0.01" type="range" value="0.19"/>
+<span class="val" id="prodPctFatVal">+0.19%</span>
+</div>
+<div class="slider-row">
+<label data-i18n="eiwit" data-i18n-title="eiwitgehalte_afwijking_in_eiwit" title="Eiwitgehalte afwijking in % eiwit">Eiwit %</label>
+<input id="prodPctProtein" max="0.50" min="-0.40" step="0.01" type="range" value="0.17"/>
+<span class="val" id="prodPctProteinVal">+0.17%</span>
+</div>
+</div>
+<!-- 4. Melkrobot & Functionele Kenmerken -->
+<div class="section">
+<div class="section-title" data-i18n="melkrobot_gezondheidskenmerken">🤖 Melkrobot &amp; Gezondheidskenmerken</div>
+<div class="slider-row">
+<label data-i18n="robotindex" data-i18n-title="robotindex_geschiktheid_voor_automatisch" title="Robotindex: geschiktheid voor automatische melksystemen (speenplaatsing, melksnelheid)">Robotindex</label>
+<input id="prodRobotIndex" max="112" min="88" step="1" type="range" value="107"/>
+<span class="val" id="prodRobotIndexVal">107</span>
+</div>
+<div class="slider-row">
+<label data-i18n="melksnelheid" data-i18n-title="melksnelheid_kg_melk_per_minuut_88_traag" title="Melksnelheid (kg melk per minuut): 88 traag .. 112 snel melkend">Melksnelheid</label>
+<input id="prodMilkingSpeed" max="112" min="88" step="1" type="range" value="99"/>
+<span class="val" id="prodMilkingSpeedVal">99</span>
+</div>
+<div class="slider-row">
+<label data-i18n="uiergezondheid" data-i18n-title="celgetal_uiergezondheid_100_is_lager_cel" title="Celgetal / Uiergezondheid: &gt;100 is lager celgetal en minder uierontsteking">Uiergezondheid</label>
+<input id="prodSomaticCell" max="112" min="88" step="1" type="range" value="104"/>
+<span class="val" id="prodSomaticCellVal">104</span>
+</div>
+<div class="slider-row">
+<label data-i18n="klauwgezondheid" data-i18n-title="klauwgezondheid_resistentie_tegen_mortel" title="Klauwgezondheid: resistentie tegen Mortellaro, zoolzweren en wittelijndefecten">Klauwgezondheid</label>
+<input id="prodClawHealth" max="112" min="88" step="1" type="range" value="106"/>
+<span class="val" id="prodClawHealthVal">106</span>
+</div>
+<div class="slider-row">
+<label data-i18n="ketoseresistentie" data-i18n-title="ketoseresistentie_minder_risico_op_slepe" title="Ketoseresistentie: minder risico op slepend melkvee in vroege lactatie">Ketoseresistentie</label>
+<input id="prodKetosis" max="112" min="88" step="1" type="range" value="103"/>
+<span class="val" id="prodKetosisVal">103</span>
+</div>
+<div class="slider-row">
+<label data-i18n="vruchtbaarheid" data-i18n-title="dochtervruchtbaarheid_tussenkalftijd_en_" title="Dochtervruchtbaarheid: tussenkalftijd en inseminatiegetal">Vruchtbaarheid</label>
+<input id="prodFertility" max="112" min="88" step="1" type="range" value="99"/>
+<span class="val" id="prodFertilityVal">99</span>
+</div>
+<div class="slider-row">
+<label data-i18n="afkalfgemak" data-i18n-title="afkalfgemak_geboorteverloop_van_de_koe" title="Afkalfgemak / Geboorteverloop van de koe">Afkalfgemak</label>
+<input id="prodCalvingEase" max="112" min="88" step="1" type="range" value="107"/>
+<span class="val" id="prodCalvingEaseVal">107</span>
+</div>
+<div class="slider-row">
+<label data-i18n="temperament" data-i18n-title="melkbaarheid_karakter_van_de_koe" title="Melkbaarheid &amp; Karakter van de koe">Temperament</label>
+<input id="prodTemperament" max="112" min="88" step="1" type="range" value="100"/>
+<span class="val" id="prodTemperamentVal">100</span>
+</div>
+<div class="slider-row">
+<label data-i18n="methaanreductie" data-i18n-title="methaanreductie_fokwaarde_lagere_emissie" title="Methaanreductie fokwaarde: lagere emissie per kg meetmelk">Methaanreductie</label>
+<input id="prodMethane" max="112" min="88" step="1" type="range" value="99"/>
+<span class="val" id="prodMethaneVal">99</span>
+</div>
+<!-- Uiervulling & Speenconditiescore (Koesignalen Melkwinning) -->
+<div style="margin-top:8px; padding-top:6px; border-top:1px solid #334155;">
+<div class="slider-row">
+<label data-i18n="uiervulling" data-i18n-title="uiervulling_100_strak_voor_melken_10_lee" title="Uiervulling: 100% strak voor melken .. 10% leeg en ontspannen na melken">Uiervulling</label>
+<input id="udderFill" max="1" min="0" step="0.05" type="range" value="0.5"/>
+<span class="val" id="udderFillVal">50%</span>
+</div>
+<div class="slider-row">
+<label data-i18n="speenconditie" data-i18n-title="speenconditie_hyperkeratose_1glad_4bloem" title="Speenconditie Hyperkeratose (1=glad .. 4=bloemkool eeltkraag)">Speenconditie</label>
+<input id="teatConditionScore" max="4" min="1" step="1" type="range" value="1"/>
+<span class="val" data-i18n="score_1_glad" id="teatConditionScoreVal">Score 1 (Glad)</span>
+</div>
+<div id="teatDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:2px 0 0 0; border-left:3px solid #38bdf8;">
+<strong data-i18n="speenpunt">✨ Speenpunt:</strong> Gave, gladde speenpunt (N). Perfecte vacuümbalans en melkduur van de robot.
                         </div>
-                        <div class="prod-metric-item highlight">
-                            <div class="prod-metric-label">INET Opbrengst</div>
-                            <div class="prod-metric-val" id="prodInetVal">€331</div>
-                        </div>
-                        <div class="prod-metric-item">
-                            <div class="prod-metric-label">Levensduur</div>
-                            <div class="prod-metric-val" id="prodLongevityVal">+212 d</div>
-                        </div>
-                    </div>
-
-                    <div class="slider-row" style="margin-top:8px;">
-                        <label title="Levensduur fokwaarde in productiedagen">Levensduur</label>
-                        <input type="range" id="prodLongevity" min="-400" max="1000" step="25" value="212">
-                        <span class="val" id="prodLongevitySliderVal">+212 d</span>
-                    </div>
-                    <div class="slider-row">
-                        <label title="Voerefficiëntie fokwaarde (100 = gemiddeld, >104 = zeer efficiënt)">Voerefficiëntie</label>
-                        <input type="range" id="prodFeedEfficiency" min="88" max="112" step="1" value="101">
-                        <span class="val" id="prodFeedEfficiencyVal">101</span>
-                    </div>
-                </div>
-
-                <!-- 3. Melkproductie & Gehalten -->
-                <div class="section">
-                    <div class="section-title">🥛 Melkproductie & Gehalten (Fokwaarde)</div>
-
-                    <!-- Berekende Vet kg & Eiwit kg Banner -->
-                    <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(30,41,59,0.7); padding:5px 8px; border-radius:5px; margin-bottom:7px; border:1px solid #334155; font-size:10px;">
-                        <span>Berekende kg Vet & Eiwit:</span>
-                        <div style="font-weight:700;">
-                            <span style="color:#fbbf24;" id="prodFatKgBadge">+50 kg V</span> | 
-                            <span style="color:#60a5fa;" id="prodProteinKgBadge">+42 kg E</span>
-                        </div>
-                    </div>
-
-                    <div class="slider-row">
-                        <label title="Melkproductie vererving in kg melk per lactatie">kg Melk</label>
-                        <input type="range" id="prodKgMilk" min="-1000" max="2500" step="25" value="738">
-                        <span class="val" id="prodKgMilkVal">+738 kg</span>
-                    </div>
-                    <div class="slider-row">
-                        <label title="Vetgehalte afwijking in % vet">Vet %</label>
-                        <input type="range" id="prodPctFat" min="-0.60" max="0.80" step="0.01" value="0.19">
-                        <span class="val" id="prodPctFatVal">+0.19%</span>
-                    </div>
-                    <div class="slider-row">
-                        <label title="Eiwitgehalte afwijking in % eiwit">Eiwit %</label>
-                        <input type="range" id="prodPctProtein" min="-0.40" max="0.50" step="0.01" value="0.17">
-                        <span class="val" id="prodPctProteinVal">+0.17%</span>
-                    </div>
-                </div>
-
-                <!-- 4. Melkrobot & Functionele Kenmerken -->
-                <div class="section">
-                    <div class="section-title">🤖 Melkrobot & Gezondheidskenmerken</div>
-
-                    <div class="slider-row">
-                        <label title="Robotindex: geschiktheid voor automatische melksystemen (speenplaatsing, melksnelheid)">Robotindex</label>
-                        <input type="range" id="prodRobotIndex" min="88" max="112" step="1" value="107">
-                        <span class="val" id="prodRobotIndexVal">107</span>
-                    </div>
-                    <div class="slider-row">
-                        <label title="Melksnelheid (kg melk per minuut): 88 traag .. 112 snel melkend">Melksnelheid</label>
-                        <input type="range" id="prodMilkingSpeed" min="88" max="112" step="1" value="99">
-                        <span class="val" id="prodMilkingSpeedVal">99</span>
-                    </div>
-                    <div class="slider-row">
-                        <label title="Celgetal / Uiergezondheid: >100 is lager celgetal en minder uierontsteking">Uiergezondheid</label>
-                        <input type="range" id="prodSomaticCell" min="88" max="112" step="1" value="104">
-                        <span class="val" id="prodSomaticCellVal">104</span>
-                    </div>
-                    <div class="slider-row">
-                        <label title="Klauwgezondheid: resistentie tegen Mortellaro, zoolzweren en wittelijndefecten">Klauwgezondheid</label>
-                        <input type="range" id="prodClawHealth" min="88" max="112" step="1" value="106">
-                        <span class="val" id="prodClawHealthVal">106</span>
-                    </div>
-                    <div class="slider-row">
-                        <label title="Ketoseresistentie: minder risico op slepend melkvee in vroege lactatie">Ketoseresistentie</label>
-                        <input type="range" id="prodKetosis" min="88" max="112" step="1" value="103">
-                        <span class="val" id="prodKetosisVal">103</span>
-                    </div>
-                    <div class="slider-row">
-                        <label title="Dochtervruchtbaarheid: tussenkalftijd en inseminatiegetal">Vruchtbaarheid</label>
-                        <input type="range" id="prodFertility" min="88" max="112" step="1" value="99">
-                        <span class="val" id="prodFertilityVal">99</span>
-                    </div>
-                    <div class="slider-row">
-                        <label title="Afkalfgemak / Geboorteverloop van de koe">Afkalfgemak</label>
-                        <input type="range" id="prodCalvingEase" min="88" max="112" step="1" value="107">
-                        <span class="val" id="prodCalvingEaseVal">107</span>
-                    </div>
-                    <div class="slider-row">
-                        <label title="Melkbaarheid & Karakter van de koe">Temperament</label>
-                        <input type="range" id="prodTemperament" min="88" max="112" step="1" value="100">
-                        <span class="val" id="prodTemperamentVal">100</span>
-                    </div>
-                    <div class="slider-row">
-                        <label title="Methaanreductie fokwaarde: lagere emissie per kg meetmelk">Methaanreductie</label>
-                        <input type="range" id="prodMethane" min="88" max="112" step="1" value="99">
-                        <span class="val" id="prodMethaneVal">99</span>
-                    </div>
-
-                    <!-- Uiervulling & Speenconditiescore (Koesignalen Melkwinning) -->
-                    <div style="margin-top:8px; padding-top:6px; border-top:1px solid #334155;">
-                        <div class="slider-row">
-                            <label title="Uiervulling: 100% strak voor melken .. 10% leeg en ontspannen na melken">Uiervulling</label>
-                            <input type="range" id="udderFill" min="0" max="1" step="0.05" value="0.5">
-                            <span class="val" id="udderFillVal">50%</span>
-                        </div>
-                        <div class="slider-row">
-                            <label title="Speenconditie Hyperkeratose (1=glad .. 4=bloemkool eeltkraag)">Speenconditie</label>
-                            <input type="range" id="teatConditionScore" min="1" max="4" step="1" value="1">
-                            <span class="val" id="teatConditionScoreVal">Score 1 (Glad)</span>
-                        </div>
-                        <div id="teatDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:2px 0 0 0; border-left:3px solid #38bdf8;">
-                            <strong>✨ Speenpunt:</strong> Gave, gladde speenpunt (N). Perfecte vacuümbalans en melkduur van de robot.
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-
-            <!-- ═══════════════════════════════════════════════════════════════════
+</div>
+</div>
+</div>
+<!-- ═══════════════════════════════════════════════════════════════════
                  TAB 3: GANGWERK & LOCOMOTIE
                  ═══════════════════════════════════════════════════════════════════ -->
-            <div id="tab-gedrag" class="tab-content-pane">
-
-                <!-- 1. Locomotie & Gangwerk -->
-                <div class="section">
-                    <div class="section-title">🏃 Gangwerk & Locomotie</div>
-                    <div class="gait-buttons">
-                        <button class="gait-btn active" data-gait="walk">Lopen (4-takt)</button>
-                        <button class="gait-btn" data-gait="walkSlow" title="Loom / traag stappen">Loom Stappen</button>
-                        <button class="gait-btn" data-gait="trot">Draven</button>
-                        <button class="gait-btn" data-gait="gallopPlay" title="Weidegang bokken / koeiendans">🐮 Bokken / Dans</button>
-                        <button class="gait-btn" data-gait="idle">Stilstaan</button>
-                        <button class="gait-btn" data-gait="idleRest" title="Rusten op 3 poten">3-Potenstand</button>
-                        <button class="gait-btn" data-gait="backingUp">Achteruit</button>
-                        <button class="action-btn" id="btnTurnL90" style="background:#334155; color:#93c5fd;" title="90° draai linksom">↶ 90° L</button>
-                        <button class="action-btn" id="btnTurnR90" style="background:#334155; color:#93c5fd;" title="90° draai rechtsom">↷ 90° R</button>
-                        <button class="gait-btn" data-gait="downerCow" style="background:#7f1d1d; color:#fca5a5; font-weight:bold;" title="Downer koe (instorting)">🚨 Downer Koe</button>
-                    </div>
-                    <div class="slider-row" style="margin-top:6px;">
-                        <label>Snelheid</label>
-                        <input type="range" id="walkSpeed" min="0.3" max="2.0" step="0.05" value="1.0">
-                        <span class="val" id="walkSpeedVal">1.0 m/s</span>
-                    </div>
-                </div>
-
-                <!-- 2. Kreupelheid per Hoef (Alle 4 Hoeven Multilateraal) -->
-                <div class="section">
-                    <div class="section-title">🦶 Kreupelheid per Hoef (Alle 4 Hoeven)</div>
-                    
-                    <div class="hoof-preset-buttons">
-                        <button class="hoof-preset-btn active" data-preset="healthy">Gezond</button>
-                        <button class="hoof-preset-btn" data-preset="single_fl" title="Linksvoor Score 3.5">LV 3.5</button>
-                        <button class="hoof-preset-btn" data-preset="single_hl" title="Linksachter Score 4 (Abductie)">LA 4.0</button>
-                        <button class="hoof-preset-btn" data-preset="bilateral_hind" title="Bilateraal Achterpoten">LA+RA 3.5</button>
-                        <button class="hoof-preset-btn" data-preset="bilateral_front" title="Bilateraal Voorpoten">LV+RV 3.5</button>
-                        <button class="hoof-preset-btn" data-preset="all_four" title="Alle 4 Hoeven (Laminitis)">Alle 4 (4.0)</button>
-                    </div>
-
-                    <div class="hoof-sliders-matrix">
-                        <div class="slider-row hoof-row">
-                            <label title="Linksvoor (FL)">LV (Voor L)</label>
-                            <input type="range" id="scoreFL" class="hoof-slider" data-leg="FL" min="1" max="5" step="0.5" value="1">
-                            <span class="val" id="scoreValFL">1.0</span>
-                        </div>
-                        <div class="slider-row hoof-row">
-                            <label title="Rechtsvoor (FR)">RV (Voor R)</label>
-                            <input type="range" id="scoreFR" class="hoof-slider" data-leg="FR" min="1" max="5" step="0.5" value="1">
-                            <span class="val" id="scoreValFR">1.0</span>
-                        </div>
-                        <div class="slider-row hoof-row">
-                            <label title="Linksachter (HL)">LA (Achter L)</label>
-                            <input type="range" id="scoreHL" class="hoof-slider" data-leg="HL" min="1" max="5" step="0.5" value="1">
-                            <span class="val" id="scoreValHL">1.0</span>
-                        </div>
-                        <div class="slider-row hoof-row">
-                            <label title="Rechtsachter (HR)">RA (Achter R)</label>
-                            <input type="range" id="scoreHR" class="hoof-slider" data-leg="HR" min="1" max="5" step="0.5" value="1">
-                            <span class="val" id="scoreValHR">1.0</span>
-                        </div>
-                    </div>
-
-                    <div id="loco-score-label" class="score-label">Score 1: Normaal (vlakke rug, symmetrisch 4-takt)</div>
-                </div>
-
-                <!-- 3. Lighoudingen & Transities -->
-                <div class="section">
-                    <div class="section-title">🛋️ Lighoudingen & Transities</div>
-                    <div class="gait-buttons">
-                        <button class="gait-btn" data-gait="lieDown">Gaan liggen ▼</button>
-                        <button class="gait-btn" data-gait="standUp">Opstaan ▲</button>
-                        <button class="gait-btn" data-gait="lyingSternal">Borstligging</button>
-                        <button class="gait-btn" data-gait="lyingSleepFlank" style="background:#1e3a8a; color:#93c5fd;" title="Diepe REM-slaap (kop op de flank) - Jan Hulsen">💤 Kop op Flank</button>
-                        <button class="gait-btn" data-gait="boxHanging" style="background:#854d0e; color:#fef08a;" title="Boxhangen: twee voorpoten in box, dralen op rooster">⚠️ Boxhangen</button>
-                        <button class="gait-btn" data-gait="lyingLateral">Zijligging</button>
-                    </div>
-                    <div class="check-row" style="margin-top:5px;">
-                        <label title="Hondenzit pathologie (n. obturatorius paralyse)"><input type="checkbox" id="chkDogSitting"> 🐕 Hondenzit Pathologie</label>
-                    </div>
-                </div>
-
-                <!-- 4. Biomechanische Kinetica & Fysiologie -->
-                <div class="section">
-                    <div class="section-title">⚙️ Biomechanische Kinetica</div>
-                    <div class="check-row">
-                        <label title="Vrije dorsale scapula translatie via synsarcosis"><input type="checkbox" id="chkSynsarcosis" checked> Scapula Synsarcosis</label>
-                        <label title="Gekoppelde knie-hak buiging via m. fibularis tertius"><input type="checkbox" id="chkReciprocal" checked> Reciproque Apparaat</label>
-                    </div>
-                    <div class="check-row" style="margin-top:4px;">
-                        <label title="Kogelgewricht doorvering & sesambeenveer"><input type="checkbox" id="chkFetlock" checked> Kootveer</label>
-                        <label title="Natuurlijk knipperen met oogleden"><input type="checkbox" id="chkEyelids" checked> Oogleden</label>
-                    </div>
-                    <div class="slider-row" style="margin-top:6px;">
-                        <label>Ademhaling</label>
-                        <input type="range" id="breathRate" min="15" max="95" step="1" value="26">
-                        <span class="val" id="breathRateVal">26 bpm</span>
-                    </div>
-                </div>
-
-            </div>
-
-
-            <!-- ═══════════════════════════════════════════════════════════════════
+<div class="tab-content-pane" id="tab-gedrag">
+<!-- 1. Locomotie & Gangwerk -->
+<div class="section">
+<div class="section-title" data-i18n="gangwerk_locomotie">🏃 Gangwerk &amp; Locomotie</div>
+<div class="gait-buttons">
+<button class="gait-btn active" data-gait="walk" data-i18n="lopen_4takt">Lopen (4-takt)</button>
+<button class="gait-btn" data-gait="walkSlow" data-i18n="loom_stappen" data-i18n-title="loom_traag_stappen" title="Loom / traag stappen">Loom Stappen</button>
+<button class="gait-btn" data-gait="trot" data-i18n="draven">Draven</button>
+<button class="gait-btn" data-gait="gallopPlay" data-i18n="bokken_dans" data-i18n-title="weidegang_bokken_koeiendans" title="Weidegang bokken / koeiendans">🐮 Bokken / Dans</button>
+<button class="gait-btn" data-gait="idle" data-i18n="stilstaan">Stilstaan</button>
+<button class="gait-btn" data-gait="idleRest" data-i18n="k_3potenstand" data-i18n-title="rusten_op_3_poten" title="Rusten op 3 poten">3-Potenstand</button>
+<button class="gait-btn" data-gait="backingUp" data-i18n="achteruit">Achteruit</button>
+<button class="action-btn" data-i18n="k_90_l" data-i18n-title="k_90_draai_linksom" id="btnTurnL90" style="background:#334155; color:#93c5fd;" title="90° draai linksom">↶ 90° L</button>
+<button class="action-btn" data-i18n="k_90_r" data-i18n-title="k_90_draai_rechtsom" id="btnTurnR90" style="background:#334155; color:#93c5fd;" title="90° draai rechtsom">↷ 90° R</button>
+<button class="gait-btn" data-gait="downerCow" data-i18n="downer_koe" data-i18n-title="downer_koe_instorting" style="background:#7f1d1d; color:#fca5a5; font-weight:bold;" title="Downer koe (instorting)">🚨 Downer Koe</button>
+</div>
+<div class="slider-row" style="margin-top:6px;">
+<label data-i18n="snelheid">Snelheid</label>
+<input id="walkSpeed" max="2.0" min="0.3" step="0.05" type="range" value="1.0"/>
+<span class="val" id="walkSpeedVal">1.0 m/s</span>
+</div>
+</div>
+<!-- 2. Kreupelheid per Hoef (Alle 4 Hoeven Multilateraal) -->
+<div class="section">
+<div class="section-title" data-i18n="kreupelheid_per_hoef_alle_4_hoeven">🦶 Kreupelheid per Hoef (Alle 4 Hoeven)</div>
+<div class="hoof-preset-buttons">
+<button class="hoof-preset-btn active" data-i18n="gezond" data-preset="healthy">Gezond</button>
+<button class="hoof-preset-btn" data-i18n="lv_35" data-i18n-title="linksvoor_score_35" data-preset="single_fl" title="Linksvoor Score 3.5">LV 3.5</button>
+<button class="hoof-preset-btn" data-i18n="la_40" data-i18n-title="linksachter_score_4_abductie" data-preset="single_hl" title="Linksachter Score 4 (Abductie)">LA 4.0</button>
+<button class="hoof-preset-btn" data-i18n="lara_35" data-i18n-title="bilateraal_achterpoten" data-preset="bilateral_hind" title="Bilateraal Achterpoten">LA+RA 3.5</button>
+<button class="hoof-preset-btn" data-i18n="lvrv_35" data-i18n-title="bilateraal_voorpoten" data-preset="bilateral_front" title="Bilateraal Voorpoten">LV+RV 3.5</button>
+<button class="hoof-preset-btn" data-i18n="alle_4_40" data-i18n-title="alle_4_hoeven_laminitis" data-preset="all_four" title="Alle 4 Hoeven (Laminitis)">Alle 4 (4.0)</button>
+</div>
+<div class="hoof-sliders-matrix">
+<div class="slider-row hoof-row">
+<label data-i18n="lv_voor_l" data-i18n-title="linksvoor_fl" title="Linksvoor (FL)">LV (Voor L)</label>
+<input class="hoof-slider" data-leg="FL" id="scoreFL" max="5" min="1" step="0.5" type="range" value="1"/>
+<span class="val" id="scoreValFL">1.0</span>
+</div>
+<div class="slider-row hoof-row">
+<label data-i18n="rv_voor_r" data-i18n-title="rechtsvoor_fr" title="Rechtsvoor (FR)">RV (Voor R)</label>
+<input class="hoof-slider" data-leg="FR" id="scoreFR" max="5" min="1" step="0.5" type="range" value="1"/>
+<span class="val" id="scoreValFR">1.0</span>
+</div>
+<div class="slider-row hoof-row">
+<label data-i18n="la_achter_l" data-i18n-title="linksachter_hl" title="Linksachter (HL)">LA (Achter L)</label>
+<input class="hoof-slider" data-leg="HL" id="scoreHL" max="5" min="1" step="0.5" type="range" value="1"/>
+<span class="val" id="scoreValHL">1.0</span>
+</div>
+<div class="slider-row hoof-row">
+<label data-i18n="ra_achter_r" data-i18n-title="rechtsachter_hr" title="Rechtsachter (HR)">RA (Achter R)</label>
+<input class="hoof-slider" data-leg="HR" id="scoreHR" max="5" min="1" step="0.5" type="range" value="1"/>
+<span class="val" id="scoreValHR">1.0</span>
+</div>
+</div>
+<div class="score-label" data-i18n="score_1_normaal_vlakke_rug_symmetrisch_4" id="loco-score-label">Score 1: Normaal (vlakke rug, symmetrisch 4-takt)</div>
+</div>
+<!-- 3. Lighoudingen & Transities -->
+<div class="section">
+<div class="section-title" data-i18n="lighoudingen_transities">🛋️ Lighoudingen &amp; Transities</div>
+<div class="gait-buttons">
+<button class="gait-btn" data-gait="lieDown" data-i18n="gaan_liggen">Gaan liggen ▼</button>
+<button class="gait-btn" data-gait="standUp" data-i18n="opstaan">Opstaan ▲</button>
+<button class="gait-btn" data-gait="lyingSternal" data-i18n="borstligging">Borstligging</button>
+<button class="gait-btn" data-gait="lyingSleepFlank" data-i18n="kop_op_flank" data-i18n-title="diepe_remslaap_kop_op_de_flank_jan_hulse" style="background:#1e3a8a; color:#93c5fd;" title="Diepe REM-slaap (kop op de flank) - Jan Hulsen">💤 Kop op Flank</button>
+<button class="gait-btn" data-gait="boxHanging" data-i18n="boxhangen" data-i18n-title="boxhangen_twee_voorpoten_in_box_dralen_o" style="background:#854d0e; color:#fef08a;" title="Boxhangen: twee voorpoten in box, dralen op rooster">⚠️ Boxhangen</button>
+<button class="gait-btn" data-gait="lyingLateral" data-i18n="zijligging">Zijligging</button>
+</div>
+<div class="check-row" style="margin-top:5px;">
+<label data-i18n-title="hondenzit_pathologie_n_obturatorius_para_1" title="Hondenzit pathologie (n. obturatorius paralyse)"><input id="chkDogSitting" type="checkbox"/> 🐕 Hondenzit Pathologie</label>
+</div>
+</div>
+<!-- 4. Biomechanische Kinetica & Fysiologie -->
+<div class="section">
+<div class="section-title" data-i18n="biomechanische_kinetica">⚙️ Biomechanische Kinetica</div>
+<div class="check-row">
+<label data-i18n-title="vrije_dorsale_scapula_translatie_via_syn" title="Vrije dorsale scapula translatie via synsarcosis"><input checked="" id="chkSynsarcosis" type="checkbox"/> Scapula Synsarcosis</label>
+<label data-i18n-title="gekoppelde_kniehak_buiging_via_m_fibular" title="Gekoppelde knie-hak buiging via m. fibularis tertius"><input checked="" id="chkReciprocal" type="checkbox"/> Reciproque Apparaat</label>
+</div>
+<div class="check-row" style="margin-top:4px;">
+<label data-i18n-title="kogelgewricht_doorvering_sesambeenveer" title="Kogelgewricht doorvering &amp; sesambeenveer"><input checked="" id="chkFetlock" type="checkbox"/> Kootveer</label>
+<label data-i18n-title="natuurlijk_knipperen_met_oogleden" title="Natuurlijk knipperen met oogleden"><input checked="" id="chkEyelids" type="checkbox"/> Oogleden</label>
+</div>
+<div class="slider-row" style="margin-top:6px;">
+<label data-i18n="ademhaling">Ademhaling</label>
+<input id="breathRate" max="95" min="15" step="1" type="range" value="26"/>
+<span class="val" id="breathRateVal">26 bpm</span>
+</div>
+</div>
+</div>
+<!-- ═══════════════════════════════════════════════════════════════════
                  TAB 4: ETHOLOGIE, FYSIOLOGIE & WELZIJN (KOESIGNALEN JAN HULSEN)
                  ═══════════════════════════════════════════════════════════════════ -->
-            <div id="tab-welzijn" class="tab-content-pane">
-
-                <!-- 1. Lichaamsconditie, Dracht & Fysiologie (Koesignalen Jan Hulsen) -->
-                <div class="section">
-                    <div class="section-title">📋 Lichaamsconditie, Dracht & Vertering (Koesignalen)</div>
-                    
-                    <!-- Presets Lichaamsconditie & Lactatiestadium -->
-                    <div class="hoof-preset-buttons" style="margin-bottom:6px; grid-template-columns: repeat(2, 1fr);">
-                        <button class="zt-preset-btn" data-zt="fresh_heifer" title="Pariteit 1, 0d dracht, BCS 3.25, Pensscore 2.5">Verse Vaars</button>
-                        <button class="zt-preset-btn" data-zt="peak_lactation" title="Pariteit 3, 60d dracht, BCS 2.25 (schraal/NEB), Pensscore 3.0">Pieklactatie (NEB)</button>
-                        <button class="zt-preset-btn" data-zt="mid_lactation" title="Pariteit 2, 150d dracht, BCS 2.75, Pensscore 3.5">Middenlactatie</button>
-                        <button class="zt-preset-btn" data-zt="late_gestation" title="Pariteit 4, 275d dracht, BCS 3.50, Pensscore 4.0">Hoogdrachtig</button>
+<div class="tab-content-pane" id="tab-welzijn">
+<!-- 1. Lichaamsconditie, Dracht & Fysiologie (Koesignalen Jan Hulsen) -->
+<div class="section">
+<div class="section-title" data-i18n="lichaamsconditie_dracht_vertering_koesig">📋 Lichaamsconditie, Dracht &amp; Vertering (Koesignalen)</div>
+<!-- Presets Lichaamsconditie & Lactatiestadium -->
+<div class="hoof-preset-buttons" style="margin-bottom:6px; grid-template-columns: repeat(2, 1fr);">
+<button class="zt-preset-btn" data-i18n="verse_vaars" data-i18n-title="pariteit_1_0d_dracht_bcs_325_pensscore_2" data-zt="fresh_heifer" title="Pariteit 1, 0d dracht, BCS 3.25, Pensscore 2.5">Verse Vaars</button>
+<button class="zt-preset-btn" data-i18n="pieklactatie_neb_1" data-i18n-title="pariteit_3_60d_dracht_bcs_225_schraalneb" data-zt="peak_lactation" title="Pariteit 3, 60d dracht, BCS 2.25 (schraal/NEB), Pensscore 3.0">Pieklactatie (NEB)</button>
+<button class="zt-preset-btn" data-i18n="middenlactatie_1" data-i18n-title="pariteit_2_150d_dracht_bcs_275_pensscore" data-zt="mid_lactation" title="Pariteit 2, 150d dracht, BCS 2.75, Pensscore 3.5">Middenlactatie</button>
+<button class="zt-preset-btn" data-i18n="hoogdrachtig" data-i18n-title="pariteit_4_275d_dracht_bcs_350_pensscore" data-zt="late_gestation" title="Pariteit 4, 275d dracht, BCS 3.50, Pensscore 4.0">Hoogdrachtig</button>
+</div>
+<!-- BCS Conditie Score (Ferguson / Edmonson 1.00 - 5.00) -->
+<div class="slider-row">
+<label data-i18n="bcs_conditie" data-i18n-title="body_condition_score_10_uitgemergeld_30_" title="Body Condition Score (1.0 = uitgemergeld, 3.0 = optimaal, 5.0 = vet)">BCS Conditie</label>
+<input id="bcsScore" max="5.0" min="1.0" step="0.25" type="range" value="3.0"/>
+<span class="val" data-i18n="k_300_optimaal" id="bcsScoreVal">3.00 (Optimaal)</span>
+</div>
+<div id="bcsDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:-2px 0 6px 0; border-left:3px solid #38bdf8;">
+<strong data-i18n="diagnostiek">⚖️ Diagnostiek:</strong> Vloeiende U-hoek hooks-pins, afgeronde heupknobbels, lichte weefselbedekking lendenen.
                     </div>
-
-                    <!-- BCS Conditie Score (Ferguson / Edmonson 1.00 - 5.00) -->
-                    <div class="slider-row">
-                        <label title="Body Condition Score (1.0 = uitgemergeld, 3.0 = optimaal, 5.0 = vet)">BCS Conditie</label>
-                        <input type="range" id="bcsScore" min="1.0" max="5.0" step="0.25" value="3.0">
-                        <span class="val" id="bcsScoreVal">3.00 (Optimaal)</span>
+<!-- Dagen in Dracht (0 - 282 dagen) -->
+<div class="slider-row">
+<label data-i18n="drachtduur" data-i18n-title="dagen_in_dracht_280d_a_terme_asymmetrisc" title="Dagen in dracht (280d a terme, asymmetrische kalfbuik rechts &amp; relaxine)">Drachtduur</label>
+<input id="gestationDays" max="282" min="0" step="1" type="range" value="0"/>
+<span class="val" data-i18n="k_0_d_niet_drachtig" id="gestationDaysVal">0 d (Niet drachtig)</span>
+</div>
+<div id="gestationDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:-2px 0 6px 0; border-left:3px solid #10b981;">
+<strong data-i18n="drachtstatus">🍼 Drachtstatus:</strong> Niet drachtig (cyclisch / inseminatiewaardig).
                     </div>
-                    <div id="bcsDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:-2px 0 6px 0; border-left:3px solid #38bdf8;">
-                        <strong>⚖️ Diagnostiek:</strong> Vloeiende U-hoek hooks-pins, afgeronde heupknobbels, lichte weefselbedekking lendenen.
+<!-- Pariteit -->
+<div class="slider-row">
+<label data-i18n="pariteit" data-i18n-title="pariteit_0_vaars_4_meerkalfs" title="Pariteit: 0 = Vaars, 4+ = Meerkalfs">Pariteit</label>
+<input id="parityScore" max="5" min="0" step="1" type="range" value="2"/>
+<span class="val" data-i18n="k_2e_kalfs" id="parityScoreVal">2e kalfs</span>
+</div>
+<!-- Pensscore (Jan Hulsen Zaagmethode 1 - 5) -->
+<div class="slider-row">
+<label data-i18n="pensscore_l" data-i18n-title="pensscore_zaagmethode_jan_hulsen_1diep_h" title="Pensscore Zaagmethode Jan Hulsen (1=diep hol, 3=optimaal 0.5 handbreedte, 5=bol)">Pensscore (L)</label>
+<input id="rumenScoreSlider" max="5" min="1" step="0.5" type="range" value="3"/>
+<span class="val" data-i18n="score_3" id="rumenScoreVal">Score 3</span>
+</div>
+<div id="rumenDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:-2px 0 6px 0; border-left:3px solid #38bdf8;">
+<strong data-i18n="pensvulling">🌿 Pensvulling:</strong> Kuiltje van 0.5 handbreedte onder dwarsuitsteeksels. Ideaal voor koeien in volle productie!
                     </div>
-
-                    <!-- Dagen in Dracht (0 - 282 dagen) -->
-                    <div class="slider-row">
-                        <label title="Dagen in dracht (280d a terme, asymmetrische kalfbuik rechts & relaxine)">Drachtduur</label>
-                        <input type="range" id="gestationDays" min="0" max="282" step="1" value="0">
-                        <span class="val" id="gestationDaysVal">0 d (Niet drachtig)</span>
+<!-- Mestscore (Dung Consistency 1 - 5) -->
+<div class="slider-row">
+<label data-i18n="mestscore" data-i18n-title="mestscore_1waterdunacidose_3optimaal_met" title="Mestscore (1=waterdun/acidose, 3=optimaal met ringen en kuiltje, 5=paardenvijgen)">Mestscore</label>
+<input id="dungScoreSlider" max="5" min="1" step="1" type="range" value="3"/>
+<span class="val" data-i18n="score_3_optimaal" id="dungScoreVal">Score 3 (Optimaal)</span>
+</div>
+<div id="dungDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:-2px 0 2px 0; border-left:3px solid #eab308;">
+<strong data-i18n="consistentie">💩 Consistentie:</strong> Vlaai van 3-4 cm dik met concentrische ringen en kuiltje in het midden. Optimale pensfermentatie.
                     </div>
-                    <div id="gestationDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:-2px 0 6px 0; border-left:3px solid #10b981;">
-                        <strong>🍼 Drachtstatus:</strong> Niet drachtig (cyclisch / inseminatiewaardig).
-                    </div>
-
-                    <!-- Pariteit -->
-                    <div class="slider-row">
-                        <label title="Pariteit: 0 = Vaars, 4+ = Meerkalfs">Pariteit</label>
-                        <input type="range" id="parityScore" min="0" max="5" step="1" value="2">
-                        <span class="val" id="parityScoreVal">2e kalfs</span>
-                    </div>
-
-                    <!-- Pensscore (Jan Hulsen Zaagmethode 1 - 5) -->
-                    <div class="slider-row">
-                        <label title="Pensscore Zaagmethode Jan Hulsen (1=diep hol, 3=optimaal 0.5 handbreedte, 5=bol)">Pensscore (L)</label>
-                        <input type="range" id="rumenScoreSlider" min="1" max="5" step="0.5" value="3">
-                        <span class="val" id="rumenScoreVal">Score 3</span>
-                    </div>
-                    <div id="rumenDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:-2px 0 6px 0; border-left:3px solid #38bdf8;">
-                        <strong>🌿 Pensvulling:</strong> Kuiltje van 0.5 handbreedte onder dwarsuitsteeksels. Ideaal voor koeien in volle productie!
-                    </div>
-
-                    <!-- Mestscore (Dung Consistency 1 - 5) -->
-                    <div class="slider-row">
-                        <label title="Mestscore (1=waterdun/acidose, 3=optimaal met ringen en kuiltje, 5=paardenvijgen)">Mestscore</label>
-                        <input type="range" id="dungScoreSlider" min="1" max="5" step="1" value="3">
-                        <span class="val" id="dungScoreVal">Score 3 (Optimaal)</span>
-                    </div>
-                    <div id="dungDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:-2px 0 2px 0; border-left:3px solid #eab308;">
-                        <strong>💩 Consistentie:</strong> Vlaai van 3-4 cm dik met concentrische ringen en kuiltje in het midden. Optimale pensfermentatie.
-                    </div>
-                </div>
-
-                <!-- 2. Voeding, Herkauwen & Kauwslagen (Koesignalen) -->
-                <div class="section">
-                    <div class="section-title">🌿 Voeding & Kauwslagen (Koesignalen)</div>
-                    <div class="gait-buttons">
-                        <button class="gait-btn" data-gait="grazing">Grazen</button>
-                        <button class="gait-btn" data-gait="eatingBunk">Voerhek vreten</button>
-                        <button class="gait-btn" data-gait="drinking">Drinken</button>
-                    </div>
-                    <div class="micro-grid" style="margin-top:5px;">
-                        <button class="micro-btn" data-state="ruminating" title="Circulair herkauwen met laterale maalgang en slokdarmslikgolf">🌿 Herkauwen</button>
-                    </div>
-                    <div class="slider-row" style="margin-top:5px;">
-                        <label>Kauwfrequentie</label>
-                        <input type="range" id="ruminateRate" min="50" max="70" step="1" value="60">
-                        <span class="val" id="ruminateRateVal">60 bpm</span>
-                    </div>
-                    <!-- Kauwslagenteller per brok (45-70) -->
-                    <div id="chewCounterCard" style="font-size:9.5px; line-height:1.4; color:#f8fafc; background:rgba(15,23,42,0.75); padding:6px 9px; border-radius:5px; margin-top:5px; border-left:3px solid #10b981;">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span>Kauwslagen per herkauwbrok:</span>
-                            <strong id="chewCounterLiveVal" style="color:#10b981; font-size:11px;">58 slagen</strong>
+</div>
+<!-- 2. Voeding, Herkauwen & Kauwslagen (Koesignalen) -->
+<div class="section">
+<div class="section-title" data-i18n="voeding_kauwslagen_koesignalen">🌿 Voeding &amp; Kauwslagen (Koesignalen)</div>
+<div class="gait-buttons">
+<button class="gait-btn" data-gait="grazing" data-i18n="grazen">Grazen</button>
+<button class="gait-btn" data-gait="eatingBunk" data-i18n="voerhek_vreten">Voerhek vreten</button>
+<button class="gait-btn" data-gait="drinking" data-i18n="drinken">Drinken</button>
+</div>
+<div class="micro-grid" style="margin-top:5px;">
+<button class="micro-btn" data-i18n="herkauwen" data-i18n-title="circulair_herkauwen_met_laterale_maalgan" data-state="ruminating" title="Circulair herkauwen met laterale maalgang en slokdarmslikgolf">🌿 Herkauwen</button>
+</div>
+<div class="slider-row" style="margin-top:5px;">
+<label data-i18n="kauwfrequentie">Kauwfrequentie</label>
+<input id="ruminateRate" max="70" min="50" step="1" type="range" value="60"/>
+<span class="val" id="ruminateRateVal">60 bpm</span>
+</div>
+<!-- Kauwslagenteller per brok (45-70) -->
+<div id="chewCounterCard" style="font-size:9.5px; line-height:1.4; color:#f8fafc; background:rgba(15,23,42,0.75); padding:6px 9px; border-radius:5px; margin-top:5px; border-left:3px solid #10b981;">
+<div style="display:flex; justify-content:space-between; align-items:center;">
+<span data-i18n="kauwslagen_per_herkauwbrok">Kauwslagen per herkauwbrok:</span>
+<strong data-i18n="k_58_slagen" id="chewCounterLiveVal" style="color:#10b981; font-size:11px;">58 slagen</strong>
+</div>
+<div style="font-size:9px; color:#94a3b8; margin-top:2px;">
+                            Norm: <strong data-i18n="k_50_65_slagen" style="color:#38bdf8;">50 – 65 slagen</strong> per brok (Jan Hulsen). &lt;45 = pensverzuring risico, &gt;70 = ruwe celstof overmaat.
                         </div>
-                        <div style="font-size:9px; color:#94a3b8; margin-top:2px;">
-                            Norm: <strong style="color:#38bdf8;">50 – 65 slagen</strong> per brok (Jan Hulsen). &lt;45 = pensverzuring risico, &gt;70 = ruwe celstof overmaat.
-                        </div>
+</div>
+</div>
+<!-- 3. Ligcomfort, Boxgedrag & Hakken (DeLaval & Koesignalen) -->
+<div class="section">
+<div class="section-title" data-i18n="rust_box_hakconditie_delaval">🛋️ Rust-, Box- &amp; Hakconditie (DeLaval)</div>
+<div class="gait-buttons">
+<button class="gait-btn" data-gait="lyingSternal" data-i18n="borstligging" data-i18n-title="normale_borstligging_herkauwen_in_box" title="Normale borstligging (herkauwen in box)">Borstligging</button>
+<button class="gait-btn" data-gait="lyingSleepFlank" data-i18n="kop_op_flank" data-i18n-title="diepe_remslaap_kop_op_de_flank_3045_min_" style="background:#1e3a8a; color:#93c5fd;" title="Diepe REM-slaap (kop op de flank) - 30-45 min per dag">💤 Kop op Flank</button>
+<button class="gait-btn" data-gait="boxHanging" data-i18n="boxhangen" data-i18n-title="boxhangen_twee_voorpoten_in_box_achterpo" style="background:#854d0e; color:#fef08a;" title="Boxhangen: twee voorpoten in box, achterpoten op rooster (signaal van krapte/pijn)">⚠️ Boxhangen</button>
+<button class="gait-btn" data-gait="lyingLateral" data-i18n="zijligging" data-i18n-title="volledige_zijligging_op_de_flank" title="Volledige zijligging op de flank">Zijligging</button>
+<button class="gait-btn" data-gait="lieDown" data-i18n="gaan_liggen">Gaan liggen ▼</button>
+<button class="gait-btn" data-gait="standUp" data-i18n="opstaan">Opstaan ▲</button>
+</div>
+<!-- Hak- en kniescore (1 - 4) -->
+<div class="slider-row" style="margin-top:6px;">
+<label data-i18n="hakbeschadiging" data-i18n-title="hak_en_kniescore_hock_lesion_score_1gaaf" title="Hak- en kniescore (Hock lesion score): 1=gaaf .. 4=bursitis/wond">Hakbeschadiging</label>
+<input id="hockLesionScore" max="4" min="1" step="1" type="range" value="1"/>
+<span class="val" data-i18n="score_1_gaaf" id="hockLesionScoreVal">Score 1 (Gaaf)</span>
+</div>
+<div id="hockDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:-2px 0 6px 0; border-left:3px solid #38bdf8;">
+<strong data-i18n="hakstatus">🦵 Hakstatus:</strong> Volledig behaard, gezonde huid zonder schuurplekken. Goed boxbed!
                     </div>
-                </div>
-
-                <!-- 3. Ligcomfort, Boxgedrag & Hakken (DeLaval & Koesignalen) -->
-                <div class="section">
-                    <div class="section-title">🛋️ Rust-, Box- & Hakconditie (DeLaval)</div>
-                    <div class="gait-buttons">
-                        <button class="gait-btn" data-gait="lyingSternal" title="Normale borstligging (herkauwen in box)">Borstligging</button>
-                        <button class="gait-btn" data-gait="lyingSleepFlank" style="background:#1e3a8a; color:#93c5fd;" title="Diepe REM-slaap (kop op de flank) - 30-45 min per dag">💤 Kop op Flank</button>
-                        <button class="gait-btn" data-gait="boxHanging" style="background:#854d0e; color:#fef08a;" title="Boxhangen: twee voorpoten in box, achterpoten op rooster (signaal van krapte/pijn)">⚠️ Boxhangen</button>
-                        <button class="gait-btn" data-gait="lyingLateral" title="Volledige zijligging op de flank">Zijligging</button>
-                        <button class="gait-btn" data-gait="lieDown">Gaan liggen ▼</button>
-                        <button class="gait-btn" data-gait="standUp">Opstaan ▲</button>
-                    </div>
-
-                    <!-- Hak- en kniescore (1 - 4) -->
-                    <div class="slider-row" style="margin-top:6px;">
-                        <label title="Hak- en kniescore (Hock lesion score): 1=gaaf .. 4=bursitis/wond">Hakbeschadiging</label>
-                        <input type="range" id="hockLesionScore" min="1" max="4" step="1" value="1">
-                        <span class="val" id="hockLesionScoreVal">Score 1 (Gaaf)</span>
-                    </div>
-                    <div id="hockDiagCard" style="font-size:9.5px; line-height:1.35; color:#94a3b8; background:rgba(15,23,42,0.65); padding:5px 8px; border-radius:4px; margin:-2px 0 6px 0; border-left:3px solid #38bdf8;">
-                        <strong>🦵 Hakstatus:</strong> Volledig behaard, gezonde huid zonder schuurplekken. Goed boxbed!
-                    </div>
-
-                    <div class="check-row" style="margin-top:5px;">
-                        <label title="Hondenzit pathologie (n. obturatorius paralyse)"><input type="checkbox" id="chkDogSittingWelzijn"> 🐕 Hondenzit Pathologie</label>
-                    </div>
-                </div>
-
-                <!-- 4. Sociaal & Voortplanting -->
-                <div class="section">
-                    <div class="section-title">❤️ Voortplanting & Sociaal Gedrag</div>
-                    <div class="micro-grid">
-                        <button class="micro-btn" data-state="estrus" title="Sta-tocht reflex & gefixeerd bekken">❤️ Tochtigheid</button>
-                        <button class="micro-btn" data-state="flehmen" title="Flehmen reukrespons (lipkrul feromonen)">👃 Flehmen</button>
-                        <button class="micro-btn" data-state="bellowing" title="Kop omhoog, bek wijd open loeien">📢 Loeien</button>
-                        <button class="micro-btn" data-state="headButtThreat" title="Kop laag, dreighouding">💥 Dreighouding</button>
-                        <button class="micro-btn" data-state="mounting" title="Bespringen / rijden op groepsgenoot">🐂 Rijden / Dekken</button>
-                    </div>
-                </div>
-
-                <!-- 5. Verzorging & Comfort -->
-                <div class="section">
-                    <div class="section-title">🧼 Verzorging, Vliegen & Comfort</div>
-                    <div class="micro-grid">
-                        <button class="micro-btn" data-state="flankLicking" title="Eigen flank likken">👅 Flanklikken</button>
-                        <button class="micro-btn" data-state="headShake" title="Kopschudden tegen vliegen">🪰 Kopschudden</button>
-                        <button class="micro-btn" data-state="footStamping" title="Pootstampen tegen stalvliegen">🦶 Pootstampen</button>
-                        <button class="micro-btn" data-state="earFlickL" title="Linkeroor richten">👂 Oor Links</button>
-                        <button class="micro-btn" data-state="earFlickR" title="Rechteroor richten">👂 Oor Rechts</button>
-                    </div>
-                    <div class="slider-row" style="margin-top:6px;">
-                        <label>Staartgezwaai</label>
-                        <input type="range" id="tailSwish" min="0" max="1" step="0.05" value="0.25">
-                        <span class="val" id="tailSwishVal">25%</span>
-                    </div>
-                </div>
-
-                <!-- 6. Gezondheid, Pijn & Stress -->
-                <div class="section">
-                    <div class="section-title">🌡️ Gezondheid, Pijn & Stress</div>
-                    <div class="micro-grid">
-                        <button class="micro-btn" data-state="heatStress" title="Hittestress hijgen & tong uitsteken">🌡️ Hittestress</button>
-                        <button class="micro-btn" data-state="bovinePainFace" title="Bovine Pain Face: geknepen ogen, gespannen neus">😣 Pijngezicht</button>
-                        <button class="micro-btn" data-state="sawhorseStance" title="Zaagbokshouding: poten wijd bij buikpijn">🪵 Zaagbokshouding</button>
-                        <button class="micro-btn" data-state="lethargic" title="Lethargisch / ziek (hangende kop & oren)">📉 Ziek / Lusteloos</button>
-                    </div>
-                    <div class="slider-row" style="margin-top:6px;">
-                        <label>Panting Score</label>
-                        <input type="range" id="pantingScore" min="0" max="4" step="1" value="0">
-                        <span class="val" id="pantingScoreVal">Score 0</span>
-                    </div>
-                </div>
-
-                <!-- 7. Uitscheiding -->
-                <div class="section">
-                    <div class="section-title">💩 Uitscheiding</div>
-                    <div class="micro-grid">
-                        <button class="micro-btn" data-state="defecation" title="Mesten: opgerichte staartbasis">💩 Mesten</button>
-                        <button class="micro-btn" data-state="urination" title="Plassen: gespreide achterpoten">💧 Plassen</button>
-                    </div>
-                </div>
-
-            </div>
-
-
-            <!-- ═══════════════════════════════════════════════════════════════════
+<div class="check-row" style="margin-top:5px;">
+<label data-i18n-title="hondenzit_pathologie_n_obturatorius_para_1" title="Hondenzit pathologie (n. obturatorius paralyse)"><input id="chkDogSittingWelzijn" type="checkbox"/> 🐕 Hondenzit Pathologie</label>
+</div>
+</div>
+<!-- 4. Sociaal & Voortplanting -->
+<div class="section">
+<div class="section-title" data-i18n="voortplanting_sociaal_gedrag">❤️ Voortplanting &amp; Sociaal Gedrag</div>
+<div class="micro-grid">
+<button class="micro-btn" data-i18n="tochtigheid" data-i18n-title="statocht_reflex_gefixeerd_bekken" data-state="estrus" title="Sta-tocht reflex &amp; gefixeerd bekken">❤️ Tochtigheid</button>
+<button class="micro-btn" data-i18n="flehmen" data-i18n-title="flehmen_reukrespons_lipkrul_feromonen" data-state="flehmen" title="Flehmen reukrespons (lipkrul feromonen)">👃 Flehmen</button>
+<button class="micro-btn" data-i18n="loeien_1" data-i18n-title="kop_omhoog_bek_wijd_open_loeien" data-state="bellowing" title="Kop omhoog, bek wijd open loeien">📢 Loeien</button>
+<button class="micro-btn" data-i18n="dreighouding" data-i18n-title="kop_laag_dreighouding" data-state="headButtThreat" title="Kop laag, dreighouding">💥 Dreighouding</button>
+<button class="micro-btn" data-i18n="rijden_dekken" data-i18n-title="bespringen_rijden_op_groepsgenoot" data-state="mounting" title="Bespringen / rijden op groepsgenoot">🐂 Rijden / Dekken</button>
+</div>
+</div>
+<!-- 5. Verzorging & Comfort -->
+<div class="section">
+<div class="section-title" data-i18n="verzorging_vliegen_comfort">🧼 Verzorging, Vliegen &amp; Comfort</div>
+<div class="micro-grid">
+<button class="micro-btn" data-i18n="flanklikken" data-i18n-title="eigen_flank_likken" data-state="flankLicking" title="Eigen flank likken">👅 Flanklikken</button>
+<button class="micro-btn" data-i18n="kopschudden_1" data-i18n-title="kopschudden_tegen_vliegen" data-state="headShake" title="Kopschudden tegen vliegen">🪰 Kopschudden</button>
+<button class="micro-btn" data-i18n="pootstampen_1" data-i18n-title="pootstampen_tegen_stalvliegen" data-state="footStamping" title="Pootstampen tegen stalvliegen">🦶 Pootstampen</button>
+<button class="micro-btn" data-i18n="oor_links" data-i18n-title="linkeroor_richten" data-state="earFlickL" title="Linkeroor richten">👂 Oor Links</button>
+<button class="micro-btn" data-i18n="oor_rechts" data-i18n-title="rechteroor_richten" data-state="earFlickR" title="Rechteroor richten">👂 Oor Rechts</button>
+</div>
+<div class="slider-row" style="margin-top:6px;">
+<label data-i18n="staartgezwaai">Staartgezwaai</label>
+<input id="tailSwish" max="1" min="0" step="0.05" type="range" value="0.25"/>
+<span class="val" id="tailSwishVal">25%</span>
+</div>
+</div>
+<!-- 6. Gezondheid, Pijn & Stress -->
+<div class="section">
+<div class="section-title" data-i18n="gezondheid_pijn_stress">🌡️ Gezondheid, Pijn &amp; Stress</div>
+<div class="micro-grid">
+<button class="micro-btn" data-i18n="hittestress" data-i18n-title="hittestress_hijgen_tong_uitsteken" data-state="heatStress" title="Hittestress hijgen &amp; tong uitsteken">🌡️ Hittestress</button>
+<button class="micro-btn" data-i18n="pijngezicht" data-i18n-title="bovine_pain_face_geknepen_ogen_gespannen" data-state="bovinePainFace" title="Bovine Pain Face: geknepen ogen, gespannen neus">😣 Pijngezicht</button>
+<button class="micro-btn" data-i18n="zaagbokshouding_1" data-i18n-title="zaagbokshouding_poten_wijd_bij_buikpijn" data-state="sawhorseStance" title="Zaagbokshouding: poten wijd bij buikpijn">🪵 Zaagbokshouding</button>
+<button class="micro-btn" data-i18n="ziek_lusteloos" data-i18n-title="lethargisch_ziek_hangende_kop_oren" data-state="lethargic" title="Lethargisch / ziek (hangende kop &amp; oren)">📉 Ziek / Lusteloos</button>
+</div>
+<div class="slider-row" style="margin-top:6px;">
+<label data-i18n="panting_score">Panting Score</label>
+<input id="pantingScore" max="4" min="0" step="1" type="range" value="0"/>
+<span class="val" data-i18n="score_0" id="pantingScoreVal">Score 0</span>
+</div>
+</div>
+<!-- 7. Uitscheiding -->
+<div class="section">
+<div class="section-title" data-i18n="uitscheiding">💩 Uitscheiding</div>
+<div class="micro-grid">
+<button class="micro-btn" data-i18n="mesten" data-i18n-title="mesten_opgerichte_staartbasis" data-state="defecation" title="Mesten: opgerichte staartbasis">💩 Mesten</button>
+<button class="micro-btn" data-i18n="plassen" data-i18n-title="plassen_gespreide_achterpoten" data-state="urination" title="Plassen: gespreide achterpoten">💧 Plassen</button>
+</div>
+</div>
+</div>
+<!-- ═══════════════════════════════════════════════════════════════════
                  TAB 4: KUDDE, WEERGAVE & TELEMETRIE
                  ═══════════════════════════════════════════════════════════════════ -->
-            <div id="tab-kudde" class="tab-content-pane">
-
-                <!-- Kudde & Focus Koe -->
-                <div class="section cow-focus-section">
-                    <div class="section-title">👥 Kudde Beheer & Focus</div>
-                    
-                    <div class="cow-selector-buttons" style="display:grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-bottom: 7px;">
-                        <button class="cow-select-btn active" data-cow="0" title="Bertha — Volwassen Holstein melkkoe (3e kalfs)">
-                            <div style="font-weight:700; font-size:10.5px;">1. Bertha</div>
-                            <div style="font-size:8.5px; opacity:0.85;">Zwartbont (3e kalfs)</div>
-                        </button>
-                        <button class="cow-select-btn" data-cow="1" title="Clara — MRIJ Roodbont koe (2e kalfs)">
-                            <div style="font-weight:700; font-size:10.5px;">2. Clara</div>
-                            <div style="font-size:8.5px; opacity:0.85;">Roodbont (2e kalfs)</div>
-                        </button>
-                        <button class="cow-select-btn" data-cow="2" title="Mina — Groninger Blaarkop (4e kalfs, Weidekoe)">
-                            <div style="font-weight:700; font-size:10.5px;">3. Mina</div>
-                            <div style="font-size:8.5px; opacity:0.85;">Blaarkop (4e kalfs)</div>
-                        </button>
-                        <button class="cow-select-btn" data-cow="3" title="Emma — Jonge Vaars (1e kalfs)">
-                            <div style="font-weight:700; font-size:10.5px;">4. Emma</div>
-                            <div style="font-size:8.5px; opacity:0.85;">Vaars (1e kalfs)</div>
-                        </button>
-                    </div>
-
-                    <!-- Sociale Kudde Interacties -->
-                    <div class="sub-label">Sociale Interacties:</div>
-                    <div class="interaction-buttons" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:4px; margin-bottom:6px;">
-                        <button class="interaction-btn active" data-interaction="sync_grazing" title="Kudde graast synchroon in formatie">🌱 Synchroon Weiden</button>
-                        <button class="interaction-btn" data-interaction="allogrooming" title="Sociaal likken (allogrooming)">👅 Social Licking</button>
-                        <button class="interaction-btn" data-interaction="mounting" title="Bespringen tijdens tocht">🐂 Rijden / Dekken</button>
-                        <button class="interaction-btn" data-interaction="sync_resting" title="Kudde ligt vredig te herkauwen">💤 Kudde Rust</button>
-                    </div>
-                </div>
-
-                <!-- Camera & Weergave -->
-                <div class="section">
-                    <div class="section-title">👁️ Camera & Scène-omgeving</div>
-                    
-                    <div class="env-mode-selector">
-                        <span class="sub-label">Scène-omgeving:</span>
-                        <div class="env-mode-buttons">
-                            <button class="env-btn active" data-env="pasture" id="btnEnvPasture" title="Hollands weiland met poldergras en zonlicht">🌿 Weiland (Polder)</button>
-                            <button class="env-btn" data-env="studio" id="btnEnvStudio" title="Donkere studio voor ganganalyse">🎬 Studio (Donker)</button>
-                        </div>
-                    </div>
-
-                    <div class="check-row" style="margin-top:6px;">
-                        <label><input type="checkbox" id="showSkeleton"> Skelet</label>
-                        <label><input type="checkbox" id="showGrid"> Grid</label>
-                        <label><input type="checkbox" id="showIKTargets"> IK-targets</label>
-                        <label><input type="checkbox" id="wireframe"> Draadmodel</label>
-                    </div>
-                    <div class="camera-buttons" style="margin-top:6px;">
-                        <button class="cam-btn active" data-cam="orbit" title="Vrije 3D Orbit">🔄 Vrij</button>
-                        <button class="cam-btn" data-cam="herd" title="Totaaloverzicht kudde">👥 Kudde</button>
-                        <button class="cam-btn" data-cam="focus" title="Focus actieve koe">🎯 Focus</button>
-                        <button class="cam-btn" data-cam="interaction" title="Interactie close-up">🤝 Interactie</button>
-                        <button class="cam-btn" data-cam="side" title="Ganganalyse zij-aanzicht">◀ Zij</button>
-                        <button class="cam-btn" data-cam="front" title="Kopknik frontaal">⬆ Voor</button>
-                        <button class="cam-btn" data-cam="head" title="Kop detail">🔍 Kop</button>
-                        <button class="cam-btn" data-cam="top" title="Bovenaanzicht">⬇ Boven</button>
-                    </div>
-                </div>
-
-                <!-- Live Research Telemetrie -->
-                <div class="section research-section">
-                    <div class="section-title" id="research-toggle" style="cursor:pointer; display:flex; justify-content:space-between;">
-                        <span>🔬 Live Research Telemetrie</span>
-                        <span id="research-arrow">▼</span>
-                    </div>
-                    <div id="research-content">
-                        <div class="telemetry-grid">
-                            <div class="telemetry-item">
-                                <span class="telemetry-label">Kopknik:</span>
-                                <span class="telemetry-val" id="telHeadNod">0.0°</span>
-                            </div>
-                            <div class="telemetry-item">
-                                <span class="telemetry-label">Rugboog (Kyfose):</span>
-                                <span class="telemetry-val" id="telSpineArch">0.0°</span>
-                            </div>
-                            <div class="telemetry-item">
-                                <span class="telemetry-label">Abductie Buitenklauw:</span>
-                                <span class="telemetry-val" id="telAbduction">0.0°</span>
-                            </div>
-                            <div class="telemetry-item">
-                                <span class="telemetry-label">Bekkeninvalshoek:</span>
-                                <span class="telemetry-val" id="telPelvicTilt">0.0°</span>
-                            </div>
-                        </div>
-
-                        <div class="duty-cycle-container">
-                            <div class="duty-title">Standfase Duty Cycle & GRF Bodemreactiekracht:</div>
-                            <div class="duty-bars">
-                                <div class="duty-bar-col">
-                                    <span class="duty-leg-label">LV</span>
-                                    <div class="duty-bar-bg"><div id="dutyBarFL" class="duty-bar-fill" style="height:62%;"></div></div>
-                                    <span id="dutyValFL" class="duty-leg-pct">62%</span>
-                                    <span id="grfValFL" class="duty-grf-pct">100% Fz</span>
-                                </div>
-                                <div class="duty-bar-col">
-                                    <span class="duty-leg-label">RV</span>
-                                    <div class="duty-bar-bg"><div id="dutyBarFR" class="duty-bar-fill" style="height:62%;"></div></div>
-                                    <span id="dutyValFR" class="duty-leg-pct">62%</span>
-                                    <span id="grfValFR" class="duty-grf-pct">100% Fz</span>
-                                </div>
-                                <div class="duty-bar-col">
-                                    <span class="duty-leg-label">LA</span>
-                                    <div class="duty-bar-bg"><div id="dutyBarHL" class="duty-bar-fill" style="height:62%;"></div></div>
-                                    <span id="dutyValHL" class="duty-leg-pct">62%</span>
-                                    <span id="grfValHL" class="duty-grf-pct">100% Fz</span>
-                                </div>
-                                <div class="duty-bar-col">
-                                    <span class="duty-leg-label">RA</span>
-                                    <div class="duty-bar-bg"><div id="dutyBarHR" class="duty-bar-fill" style="height:62%;"></div></div>
-                                    <span id="dutyValHR" class="duty-leg-pct">62%</span>
-                                    <span id="grfValHR" class="duty-grf-pct">100% Fz</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="benchmark-table-box">
-                            <div class="cit-header">📊 Toetsing met de Literatuur:</div>
-                            <div class="benchmark-row">
-                                <span class="bm-param">Duty Cycle Asymmetrie:</span>
-                                <span class="bm-norm">Norm: 62% → 25% (Flower 2006)</span>
-                                <span class="bm-status" id="bmDutyStatus">✅ Conform</span>
-                            </div>
-                            <div class="benchmark-row">
-                                <span class="bm-param">Lumbale Kyfosehoek:</span>
-                                <span class="bm-norm">Norm: 0° → 11° (Sprecher 1997)</span>
-                                <span class="bm-status" id="bmSpineStatus">✅ Conform</span>
-                            </div>
-                            <div class="benchmark-row">
-                                <span class="bm-param">Bodemreactiekracht Fz:</span>
-                                <span class="bm-norm">Norm: -15% tot -48% (v.d. Tol)</span>
-                                <span class="bm-status" id="bmGrfStatus">✅ Conform</span>
-                            </div>
-                            <div class="benchmark-row">
-                                <span class="bm-param">Buitenklauw Abductie:</span>
-                                <span class="bm-norm">Norm: 8° tot 20° (research.md)</span>
-                                <span class="bm-status" id="bmAbductStatus">✅ Conform</span>
-                            </div>
-                        </div>
-
-                        <div class="citations-box">
-                            <div class="cit-header">📚 Wetenschappelijke Bronnen:</div>
-                            <div class="cit-text">• <em>Sprecher et al. (1997)</em>: Theriogenology 47:1179-1187.</div>
-                            <div class="cit-text">• <em>Flower & Weary (2006)</em>: J. Dairy Sci. 89:2084-2093.</div>
-                            <div class="cit-text">• <em>van der Tol et al. (2002, 2003)</em>: J. Dairy Sci. 85:1476 & 86:2875.</div>
-                        </div>
-
-                        <button id="btn-run-validation-tab3" class="btn" style="width:100%; margin-top:10px; background:linear-gradient(135deg, #10b981, #059669); color:#fff; font-weight:700; font-size:11px; padding:9px 12px; border-radius:6px; border:none; cursor:pointer; box-shadow:0 2px 4px rgba(0,0,0,0.2); display:flex; align-items:center; justify-content:center; gap:6px;">🧪 Start Geautomatiseerde Biomechanische Validatietest</button>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- Status Bar -->
-            <div id="status-bar">
-                <span id="fps-counter">FPS: --</span>
-                <span id="behavior-status">Gedrag: Lopen</span>
-                <span id="cycle-indicator">Cyclus: 0%</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- Biomechanical Validation Modal -->
-    <div id="validation-modal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(15,23,42,0.85); backdrop-filter:blur(8px); z-index:999999; justify-content:center; align-items:center;">
-        <div style="background:#0f172a; border:1px solid #334155; border-radius:12px; max-width:680px; width:92%; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden; font-family:system-ui, -apple-system, sans-serif;">
-            <div style="padding:14px 20px; background:#1e293b; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;">
-                <div style="font-weight:700; color:#f8fafc; font-size:14px; display:flex; align-items:center; gap:8px;">
-                    <span>🔬 WUR NLAS — Biomechanische & Veterinaire Validatie</span>
-                </div>
-                <button id="btn-close-val-modal" style="background:transparent; border:none; color:#94a3b8; font-size:18px; cursor:pointer; padding:2px 6px;">✕</button>
-            </div>
-            <div id="val-modal-body" style="padding:18px 20px; overflow-y:auto; flex:1; color:#cbd5e1; font-size:12px; line-height:1.5;">
-                <div id="val-progress-box" style="text-align:center; padding:30px 10px;">
-                    <div style="font-size:13px; color:#38bdf8; margin-bottom:12px;" id="val-progress-text">Klaar om validatietest te starten...</div>
-                    <div style="background:#334155; height:8px; border-radius:4px; overflow:hidden; width:80%; margin:0 auto;">
-                        <div id="val-progress-bar" style="background:#10b981; width:0%; height:100%; transition:width 0.3s ease;"></div>
-                    </div>
-                </div>
-                <div id="val-results-content" style="display:none;"></div>
-            </div>
-            <div style="padding:12px 20px; background:#1e293b; border-top:1px solid #334155; display:flex; justify-content:space-between; align-items:center;">
-                <button id="btn-re-run-val" style="background:#3b82f6; color:#fff; border:none; padding:7px 14px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">🔄 Test Uitvoeren</button>
-                <div style="display:flex; gap:8px;">
-                    <button id="btn-export-val-json" style="background:#334155; color:#f8fafc; border:1px solid #475569; padding:7px 14px; border-radius:6px; font-size:11px; font-weight:600; cursor:pointer; display:none;">📥 Exporteer JSON Rapport</button>
-                    <button id="btn-close-val-footer" style="background:#475569; color:#fff; border:none; padding:7px 14px; border-radius:6px; font-size:11px; font-weight:600; cursor:pointer;">Sluiten</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script type="module" src="js/main.js"></script>
-    <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-R9XB70G66X"></script>
+<div class="tab-content-pane" id="tab-kudde">
+<!-- Kudde & Focus Koe -->
+<div class="section cow-focus-section">
+<div class="section-title" data-i18n="kudde_beheer_focus">👥 Kudde Beheer &amp; Focus</div>
+<div class="cow-selector-buttons" style="display:grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-bottom: 7px;">
+<button class="cow-select-btn active" data-cow="0" title="Bertha — Volwassen Holstein melkkoe (3e kalfs)" data-i18n-title="title_cow_bertha">
+<div style="font-weight:700; font-size:10.5px;">1. Bertha</div>
+<div data-i18n="zwartbont_3e_kalfs" style="font-size:8.5px; opacity:0.85;">Zwartbont (3e kalfs)</div>
+</button>
+<button class="cow-select-btn" data-cow="1" title="Clara — MRIJ Roodbont koe (2e kalfs)" data-i18n-title="title_cow_clara">
+<div style="font-weight:700; font-size:10.5px;">2. Clara</div>
+<div data-i18n="roodbont_2e_kalfs" style="font-size:8.5px; opacity:0.85;">Roodbont (2e kalfs)</div>
+</button>
+<button class="cow-select-btn" data-cow="2" title="Mina — Groninger Blaarkop (4e kalfs, Weidekoe)" data-i18n-title="title_cow_mina">
+<div style="font-weight:700; font-size:10.5px;">3. Mina</div>
+<div data-i18n="blaarkop_4e_kalfs" style="font-size:8.5px; opacity:0.85;">Blaarkop (4e kalfs)</div>
+</button>
+<button class="cow-select-btn" data-cow="3" title="Emma — Jonge Vaars (1e kalfs)" data-i18n-title="title_cow_emma">
+<div style="font-weight:700; font-size:10.5px;">4. Emma</div>
+<div data-i18n="vaars_1e_kalfs" style="font-size:8.5px; opacity:0.85;">Vaars (1e kalfs)</div>
+</button>
+</div>
+<!-- Sociale Kudde Interacties -->
+<div class="sub-label" data-i18n="sociale_interacties">Sociale Interacties:</div>
+<div class="interaction-buttons" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:4px; margin-bottom:6px;">
+<button class="interaction-btn active" data-i18n="synchroon_weiden" data-i18n-title="kudde_graast_synchroon_in_formatie" data-interaction="sync_grazing" title="Kudde graast synchroon in formatie">🌱 Synchroon Weiden</button>
+<button class="interaction-btn" data-i18n="social_licking" data-i18n-title="sociaal_likken_allogrooming" data-interaction="allogrooming" title="Sociaal likken (allogrooming)">👅 Social Licking</button>
+<button class="interaction-btn" data-i18n="rijden_dekken" data-i18n-title="bespringen_tijdens_tocht" data-interaction="mounting" title="Bespringen tijdens tocht">🐂 Rijden / Dekken</button>
+<button class="interaction-btn" data-i18n="kudde_rust" data-i18n-title="kudde_ligt_vredig_te_herkauwen" data-interaction="sync_resting" title="Kudde ligt vredig te herkauwen">💤 Kudde Rust</button>
+</div>
+</div>
+<!-- Camera & Weergave -->
+<div class="section">
+<div class="section-title" data-i18n="camera_scèneomgeving">👁️ Camera &amp; Scène-omgeving</div>
+<div class="env-mode-selector">
+<span class="sub-label" data-i18n="scèneomgeving">Scène-omgeving:</span>
+<div class="env-mode-buttons">
+<button class="env-btn active" data-env="pasture" data-i18n="weiland_polder" data-i18n-title="hollands_weiland_met_poldergras_en_zonli" id="btnEnvPasture" title="Hollands weiland met poldergras en zonlicht">🌿 Weiland (Polder)</button>
+<button class="env-btn" data-env="studio" data-i18n="studio_donker" data-i18n-title="donkere_studio_voor_ganganalyse" id="btnEnvStudio" title="Donkere studio voor ganganalyse">🎬 Studio (Donker)</button>
+</div>
+</div>
+<div class="check-row" style="margin-top:6px;">
+<label><input id="showSkeleton" type="checkbox"/> Skelet</label>
+<label><input id="showGrid" type="checkbox"/> Grid</label>
+<label><input id="showIKTargets" type="checkbox"/> IK-targets</label>
+<label><input id="wireframe" type="checkbox"/> Draadmodel</label>
+</div>
+<div class="camera-buttons" style="margin-top:6px;">
+<button class="cam-btn active" data-cam="orbit" data-i18n="vrij" data-i18n-title="vrije_3d_orbit" title="Vrije 3D Orbit">🔄 Vrij</button>
+<button class="cam-btn" data-cam="herd" data-i18n="kudde_1" data-i18n-title="totaaloverzicht_kudde" title="Totaaloverzicht kudde">👥 Kudde</button>
+<button class="cam-btn" data-cam="focus" data-i18n="focus" data-i18n-title="focus_actieve_koe" title="Focus actieve koe">🎯 Focus</button>
+<button class="cam-btn" data-cam="interaction" data-i18n="interactie" data-i18n-title="interactie_closeup" title="Interactie close-up">🤝 Interactie</button>
+<button class="cam-btn" data-cam="side" data-i18n="zij" data-i18n-title="ganganalyse_zijaanzicht" title="Ganganalyse zij-aanzicht">◀ Zij</button>
+<button class="cam-btn" data-cam="front" data-i18n="voor" data-i18n-title="kopknik_frontaal" title="Kopknik frontaal">⬆ Voor</button>
+<button class="cam-btn" data-cam="head" data-i18n="kop" data-i18n-title="kop_detail" title="Kop detail">🔍 Kop</button>
+<button class="cam-btn" data-cam="top" data-i18n="boven" data-i18n-title="bovenaanzicht" title="Bovenaanzicht">⬇ Boven</button>
+</div>
+</div>
+<!-- Live Research Telemetrie -->
+<div class="section research-section">
+<div class="section-title" id="research-toggle" style="cursor:pointer; display:flex; justify-content:space-between;">
+<span data-i18n="live_research_telemetrie">🔬 Live Research Telemetrie</span>
+<span id="research-arrow">▼</span>
+</div>
+<div id="research-content">
+<div class="telemetry-grid">
+<div class="telemetry-item">
+<span class="telemetry-label" data-i18n="kopknik">Kopknik:</span>
+<span class="telemetry-val" id="telHeadNod">0.0°</span>
+</div>
+<div class="telemetry-item">
+<span class="telemetry-label" data-i18n="rugboog_kyfose">Rugboog (Kyfose):</span>
+<span class="telemetry-val" id="telSpineArch">0.0°</span>
+</div>
+<div class="telemetry-item">
+<span class="telemetry-label" data-i18n="abductie_buitenklauw">Abductie Buitenklauw:</span>
+<span class="telemetry-val" id="telAbduction">0.0°</span>
+</div>
+<div class="telemetry-item">
+<span class="telemetry-label" data-i18n="bekkeninvalshoek">Bekkeninvalshoek:</span>
+<span class="telemetry-val" id="telPelvicTilt">0.0°</span>
+</div>
+</div>
+<div class="duty-cycle-container">
+<div class="duty-title" data-i18n="standfase_duty_cycle_grf_bodemreactiekra">Standfase Duty Cycle &amp; GRF Bodemreactiekracht:</div>
+<div class="duty-bars">
+<div class="duty-bar-col">
+<span class="duty-leg-label" data-i18n="lv">LV</span>
+<div class="duty-bar-bg"><div class="duty-bar-fill" id="dutyBarFL" style="height:62%;"></div></div>
+<span class="duty-leg-pct" id="dutyValFL">62%</span>
+<span class="duty-grf-pct" id="grfValFL">100% Fz</span>
+</div>
+<div class="duty-bar-col">
+<span class="duty-leg-label" data-i18n="rv">RV</span>
+<div class="duty-bar-bg"><div class="duty-bar-fill" id="dutyBarFR" style="height:62%;"></div></div>
+<span class="duty-leg-pct" id="dutyValFR">62%</span>
+<span class="duty-grf-pct" id="grfValFR">100% Fz</span>
+</div>
+<div class="duty-bar-col">
+<span class="duty-leg-label" data-i18n="la">LA</span>
+<div class="duty-bar-bg"><div class="duty-bar-fill" id="dutyBarHL" style="height:62%;"></div></div>
+<span class="duty-leg-pct" id="dutyValHL">62%</span>
+<span class="duty-grf-pct" id="grfValHL">100% Fz</span>
+</div>
+<div class="duty-bar-col">
+<span class="duty-leg-label" data-i18n="ra">RA</span>
+<div class="duty-bar-bg"><div class="duty-bar-fill" id="dutyBarHR" style="height:62%;"></div></div>
+<span class="duty-leg-pct" id="dutyValHR">62%</span>
+<span class="duty-grf-pct" id="grfValHR">100% Fz</span>
+</div>
+</div>
+</div>
+<div class="benchmark-table-box">
+<div class="cit-header" data-i18n="toetsing_met_de_literatuur">📊 Toetsing met de Literatuur:</div>
+<div class="benchmark-row">
+<span class="bm-param" data-i18n="duty_cycle_asymmetrie">Duty Cycle Asymmetrie:</span>
+<span class="bm-norm" data-i18n="norm_62_25_flower_2006">Norm: 62% → 25% (Flower 2006)</span>
+<span class="bm-status" data-i18n="conform" id="bmDutyStatus">✅ Conform</span>
+</div>
+<div class="benchmark-row">
+<span class="bm-param" data-i18n="lumbale_kyfosehoek">Lumbale Kyfosehoek:</span>
+<span class="bm-norm" data-i18n="norm_0_11_sprecher_1997">Norm: 0° → 11° (Sprecher 1997)</span>
+<span class="bm-status" data-i18n="conform" id="bmSpineStatus">✅ Conform</span>
+</div>
+<div class="benchmark-row">
+<span class="bm-param" data-i18n="bodemreactiekracht_fz">Bodemreactiekracht Fz:</span>
+<span class="bm-norm" data-i18n="norm_15_tot_48_vd_tol">Norm: -15% tot -48% (v.d. Tol)</span>
+<span class="bm-status" data-i18n="conform" id="bmGrfStatus">✅ Conform</span>
+</div>
+<div class="benchmark-row">
+<span class="bm-param" data-i18n="buitenklauw_abductie">Buitenklauw Abductie:</span>
+<span class="bm-norm" data-i18n="norm_8_tot_20_researchmd">Norm: 8° tot 20° (research.md)</span>
+<span class="bm-status" data-i18n="conform" id="bmAbductStatus">✅ Conform</span>
+</div>
+</div>
+<div class="citations-box">
+<div class="cit-header" data-i18n="wetenschappelijke_bronnen">📚 Wetenschappelijke Bronnen:</div>
+<div class="cit-text">• <em>Sprecher et al. (1997)</em>: Theriogenology 47:1179-1187.</div>
+<div class="cit-text">• <em>Flower &amp; Weary (2006)</em>: J. Dairy Sci. 89:2084-2093.</div>
+<div class="cit-text">• <em>van der Tol et al. (2002, 2003)</em>: J. Dairy Sci. 85:1476 &amp; 86:2875.</div>
+</div>
+<button class="btn" data-i18n="start_geautomatiseerde_biomechanische_va_1" id="btn-run-validation-tab3" style="width:100%; margin-top:10px; background:linear-gradient(135deg, #10b981, #059669); color:#fff; font-weight:700; font-size:11px; padding:9px 12px; border-radius:6px; border:none; cursor:pointer; box-shadow:0 2px 4px rgba(0,0,0,0.2); display:flex; align-items:center; justify-content:center; gap:6px;">🧪 Start Geautomatiseerde Biomechanische Validatietest</button>
+</div>
+</div>
+</div>
+<!-- Status Bar -->
+<div id="status-bar">
+<span id="fps-counter">FPS: --</span>
+<span data-i18n="gedrag_lopen" id="behavior-status">Gedrag: Lopen</span>
+<span data-i18n="cyclus_0" id="cycle-indicator">Cyclus: 0%</span>
+</div>
+</div>
+</div>
+<!-- Biomechanical Validation Modal -->
+<div id="validation-modal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(15,23,42,0.85); backdrop-filter:blur(8px); z-index:999999; justify-content:center; align-items:center;">
+<div style="background:#0f172a; border:1px solid #334155; border-radius:12px; max-width:680px; width:92%; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden; font-family:system-ui, -apple-system, sans-serif;">
+<div style="padding:14px 20px; background:#1e293b; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;">
+<div style="font-weight:700; color:#f8fafc; font-size:14px; display:flex; align-items:center; gap:8px;">
+<span data-i18n="wur_nlas_biomechanische_veterinaire_vali">🔬 WUR NLAS — Biomechanische &amp; Veterinaire Validatie</span>
+</div>
+<button id="btn-close-val-modal" style="background:transparent; border:none; color:#94a3b8; font-size:18px; cursor:pointer; padding:2px 6px;">✕</button>
+</div>
+<div id="val-modal-body" style="padding:18px 20px; overflow-y:auto; flex:1; color:#cbd5e1; font-size:12px; line-height:1.5;">
+<div id="val-progress-box" style="text-align:center; padding:30px 10px;">
+<div data-i18n="klaar_om_validatietest_te_starten" id="val-progress-text" style="font-size:13px; color:#38bdf8; margin-bottom:12px;">Klaar om validatietest te starten...</div>
+<div style="background:#334155; height:8px; border-radius:4px; overflow:hidden; width:80%; margin:0 auto;">
+<div id="val-progress-bar" style="background:#10b981; width:0%; height:100%; transition:width 0.3s ease;"></div>
+</div>
+</div>
+<div id="val-results-content" style="display:none;"></div>
+</div>
+<div style="padding:12px 20px; background:#1e293b; border-top:1px solid #334155; display:flex; justify-content:space-between; align-items:center;">
+<button data-i18n="test_uitvoeren" id="btn-re-run-val" style="background:#3b82f6; color:#fff; border:none; padding:7px 14px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">🔄 Test Uitvoeren</button>
+<div style="display:flex; gap:8px;">
+<button data-i18n="exporteer_json_rapport" id="btn-export-val-json" style="background:#334155; color:#f8fafc; border:1px solid #475569; padding:7px 14px; border-radius:6px; font-size:11px; font-weight:600; cursor:pointer; display:none;">📥 Exporteer JSON Rapport</button>
+<button data-i18n="sluiten" id="btn-close-val-footer" style="background:#475569; color:#fff; border:none; padding:7px 14px; border-radius:6px; font-size:11px; font-weight:600; cursor:pointer;">Sluiten</button>
+</div>
+</div>
+</div>
+</div>
+<script src="js/main.js" type="module"></script>
+<!-- Google tag (gtag.js) -->
+<script async="" src="https://www.googletagmanager.com/gtag/js?id=G-R9XB70G66X"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}

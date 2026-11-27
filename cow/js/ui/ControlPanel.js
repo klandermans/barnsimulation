@@ -29,13 +29,19 @@ export class ControlPanel {
             langBtn.addEventListener('click', () => {
                 const newLang = getLanguage() === 'nl' ? 'en' : 'nl';
                 setLanguage(newLang);
-                this._updateLocoScoreLabel();
-                this._syncCowPassportUI();
-                if (this.behavior && this.behavior._updateStatusUI) {
-                    this.behavior._updateStatusUI();
-                }
             });
         }
+        window.addEventListener('languageChanged', () => {
+            this._updateLocoScoreLabel();
+            this._syncCowPassportUI();
+            this._syncHornUI();
+            this._syncZootechnicalUI();
+            const mode = this.scene ? this.scene.displayMode : 'solo';
+            this.setDisplayMode(mode, false);
+            if (this.behavior && this.behavior._updateStatusUI) {
+                this.behavior._updateStatusUI();
+            }
+        });
         applyTranslations();
     }
 
@@ -581,7 +587,7 @@ export class ControlPanel {
             if (btnCowAll) btnCowAll.style.display = 'none';
             if (socialGroup) socialGroup.classList.add('dimmed-in-solo');
             if (soloHint) soloHint.style.display = 'block';
-            if (cowLabel) cowLabel.textContent = 'Kies zichtbaar dier (1 actief):';
+            if (cowLabel) cowLabel.textContent = t('kies_zichtbaar_dier_1_actief');
 
             // Als 'all' geselecteerd was, val terug naar dier 0
             if (this.scene.herd && this.scene.herd.selectedCowIndex === 'all') {
@@ -595,7 +601,7 @@ export class ControlPanel {
             if (btnCowAll) btnCowAll.style.display = '';
             if (socialGroup) socialGroup.classList.remove('dimmed-in-solo');
             if (soloHint) soloHint.style.display = 'none';
-            if (cowLabel) cowLabel.textContent = 'Selecteer koe voor bediening:';
+            if (cowLabel) cowLabel.textContent = t('selecteer_koe_voor_bediening');
         }
 
         if (triggerScene) {
@@ -698,13 +704,13 @@ export class ControlPanel {
         const badge = document.getElementById('hornStatusBadge');
         if (badge) {
             if (scale < 0.05) {
-                badge.textContent = '✨ Onthoorn (Hoornloos)';
+                badge.textContent = t('onthoorn_hoornloos');
                 badge.style.color = '#38bdf8';
             } else if (scale < 0.65) {
-                badge.textContent = '🔹 Hoornstompjes (Scurs)';
+                badge.textContent = t('hoornstompjes_scurs');
                 badge.style.color = '#fbbf24';
             } else {
-                badge.textContent = '🐂 Volledig Gehoornd';
+                badge.textContent = t('volledig_gehoornd');
                 badge.style.color = '#4ade80';
             }
         }
@@ -895,33 +901,33 @@ export class ControlPanel {
         const card = document.getElementById('bcsDiagCard');
         if (!el) return;
 
-        let cat = 'Optimaal';
+        let cat = t('bcs_optimal');
         let diag = '';
         let color = '#38bdf8';
 
         if (bcs <= 1.5) {
-            cat = 'Ernstig Mager / Cachectisch';
-            diag = '<strong>🦴 Zaagrug & Diepe V-hoek:</strong> Scherpe processus spinosi steken dakvormig uit. Heup- en zitbeenderen zijn vlijmscherp. Diepe uitholling rond staartbasis en holle hongergroeve.';
+            cat = t('bcs_severe_thin');
+            diag = t('bcs_diag_1');
             color = '#ef4444';
         } else if (bcs <= 2.25) {
-            cat = 'Schraal (Pieklactatie / NEB)';
-            diag = '<strong>📉 Scherpe V-hoek & Ribtekening:</strong> Uitgesproken V-lijn tussen hooks en pins. Korte lendenribben vormen een richel met groeven. Ribbenkast duidelijk afgetekend.';
+            cat = t('bcs_lean');
+            diag = t('bcs_diag_2');
             color = '#f97316';
         } else if (bcs <= 2.75) {
-            cat = 'Licht Schraal';
-            diag = '<strong>📐 Overgang V naar U-hoek:</strong> Heupknobbels nog hoekig, lichte weefselbedekking over de ribben, matig ingevallen fossa paralumbalis.';
+            cat = t('bcs_slightly_lean');
+            diag = t('bcs_diag_3');
             color = '#eab308';
         } else if (bcs <= 3.25) {
-            cat = 'Optimaal (Gezonde Melkkoe)';
-            diag = '<strong>⚖️ Ronde U-hoek & Balans:</strong> Zachte U-lijn tussen hooks en pins, heupknobbels afgerond, rugkam vlak-glad, lendenen en flanken evenwichtig gevuld.';
+            cat = t('bcs_optimal');
+            diag = t('bcs_diag_4');
             color = '#22c55e';
         } else if (bcs <= 4.0) {
-            cat = 'Rond / Ruim (Droogstand)';
-            diag = '<strong>🌾 Brede U-vorm & Vetbedekking:</strong> Hooks en pins diep ingebed in subcutaan vet. Hongergroeve vlak tot licht bol. Ribben niet meer individueel zichtbaar.';
+            cat = t('bcs_round');
+            diag = t('bcs_diag_5');
             color = '#06b6d4';
         } else {
-            cat = 'Vetzucht / Obese (Ketose-risico)';
-            diag = '<strong>⚠️ Komvormig Bekken & Vetbulten:</strong> Uitpuilende vetkussens (fat patches) naast de staartbasis, ruggeul over de wervelkolom, zware vette boegkwab (dewlap).';
+            cat = t('bcs_obese');
+            diag = t('bcs_diag_6');
             color = '#ec4899';
         }
 
@@ -971,12 +977,12 @@ export class ControlPanel {
     _updateParityLabel(parity) {
         const el = document.getElementById('parityScoreVal');
         if (!el) return;
-        let desc = '2e kalfs';
-        if (parity === 0) desc = 'Vaars / Pink (0e)';
-        else if (parity === 1) desc = '1e kalfs (Melkvaars)';
-        else if (parity === 2) desc = '2e kalfs';
-        else if (parity === 3) desc = '3e kalfs (Volwassen)';
-        else desc = `${parity}e kalfs (Meerkalfs)`;
+        let desc = t('parity_cow_2');
+        if (parity === 0) desc = t('parity_heifer_0');
+        else if (parity === 1) desc = t('parity_heifer_1');
+        else if (parity === 2) desc = t('parity_cow_2');
+        else if (parity === 3) desc = t('parity_cow_3');
+        else desc = t('parity_multiparous', { p: parity });
         el.textContent = desc;
     }
 
@@ -1360,7 +1366,7 @@ export class ControlPanel {
             resultsContent.style.display = 'none';
             if (btnExport) btnExport.style.display = 'none';
             progressBar.style.width = '0%';
-            progressText.textContent = 'Validatietests voorbereiden...';
+            progressText.textContent = t('val_preparing');
 
             try {
                 const { BiomechanicalValidator } = await import('../tests/BiomechanicalValidator.js?v=' + Date.now());
